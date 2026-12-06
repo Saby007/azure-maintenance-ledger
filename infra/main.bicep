@@ -13,8 +13,12 @@ param dailyCapGb string = '0.5'
 param alertEmail string = ''
 @description('Comma-separated subscription ids the collector reads. Empty = config/subscriptions.json in the package.')
 param subscriptionIds string = ''
-@description('Public URL of the collector code package (zip) the scheduled job downloads at each run. Pin it to a commit or tag URL to control updates.')
-param packageUri string = 'https://raw.githubusercontent.com/Saby007/azure-maintenance-ledger/main/release/app.zip'
+@description('Git repository the registry task builds the collector image from, once, at deployment. Fork it to control the code.')
+param sourceRepoUrl string = 'https://github.com/Saby007/azure-maintenance-ledger.git'
+@description('Branch, tag or commit to build. Pin a commit or tag to control exactly which code is built.')
+param sourceRef string = 'main'
+@description('Collector image tag. Change it (and redeploy) to build and run new code: an unchanged tag is not rebuilt.')
+param imageTag string = 'v1'
 
 @description('Module flags')
 param deployCollector bool = true
@@ -70,13 +74,27 @@ var enabledSources = concat(
   enableVmAnnotations ? ['vm_annotations'] : []
 )
 
+module collectorImage 'modules/collectorimage.bicep' = if (deployCollector) {
+  name: 'collector-image'
+  params: {
+    location: location
+    prefix: prefix
+    tags: tags
+    sourceRepoUrl: sourceRepoUrl
+    sourceRef: sourceRef
+    imageTag: imageTag
+  }
+}
+
 module collector 'modules/collectorjob.bicep' = if (deployCollector) {
   name: 'collector-job'
   params: {
     location: location
     prefix: prefix
     workspaceId: workspace.outputs.id
-    packageUri: packageUri
+    image: collectorImage.?outputs.image ?? ''
+    registryServer: collectorImage.?outputs.registryServer ?? ''
+    pullIdentityId: collectorImage.?outputs.pullIdentityId ?? ''
     tags: tags
     appSettings: {
       AML_DCR_ENDPOINT: dcr.outputs.logsIngestionEndpoint

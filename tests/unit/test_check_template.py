@@ -23,10 +23,12 @@ def test_detects_real_differences():
 
 def test_committed_template_is_valid_json_and_has_no_function_app():
     t = json.loads((ROOT / "infra" / "azuredeploy.json").read_text(encoding="utf-8"))
-    assert "packageUri" in t["parameters"] and "codePackageUri" not in t["parameters"]
+    assert {"sourceRepoUrl", "sourceRef", "imageTag"} <= set(t["parameters"]) and "packageUri" not in t["parameters"]
     text = json.dumps(t)
     assert "Microsoft.Web/sites" not in text and "Microsoft.Storage/storageAccounts" not in text
     assert "Microsoft.App/jobs" in text
+    # the collector image is built once in the customer's registry; the job must not download code or packages at run time
+    assert "Microsoft.ContainerRegistry/registries/taskRuns" in text and "AML_PACKAGE_URL" not in text and "pip install" not in text
 
 
 def test_cli_exit_codes(tmp_path):

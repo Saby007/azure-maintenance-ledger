@@ -49,8 +49,14 @@ param enableVmAnnotations bool = true
 @description('Create a monthly cost budget alert (needs alertEmail).')
 param enableBudget bool = false
 
-@description('Public URL of the collector code package (zip) that the scheduled job downloads at each run. Pin it to a commit or tag URL to control updates.')
-param packageUri string = 'https://raw.githubusercontent.com/Saby007/azure-maintenance-ledger/main/release/app.zip'
+@description('Git repository the registry task builds the collector image from, once, at deployment. Fork it to control the code.')
+param sourceRepoUrl string = 'https://github.com/Saby007/azure-maintenance-ledger.git'
+
+@description('Branch, tag or commit to build. Pin a commit or tag to control exactly which code is built.')
+param sourceRef string = 'main'
+
+@description('Collector image tag. Change it (and redeploy) to build and run new code: an unchanged tag is not rebuilt.')
+param imageTag string = 'v1'
 
 @description('Export this subscription\'s Activity Log (ServiceHealth + ResourceHealth) to the new workspace.')
 param enableActivityLogExport bool = true
@@ -83,7 +89,9 @@ module core 'main.bicep' = {
     dailyCapGb: dailyCapGb
     alertEmail: alertEmail
     subscriptionIds: subscriptionList
-    packageUri: packageUri
+    sourceRepoUrl: sourceRepoUrl
+    sourceRef: sourceRef
+    imageTag: imageTag
     enablePirs: enablePirs
     enableVmAnnotations: enableVmAnnotations
     enableBudget: enableBudget
@@ -108,4 +116,4 @@ module activityLogExport 'export.bicep' = if (enableActivityLogExport) {
 output resourceGroup string = resourceGroupName
 output workspaceResourceId string = core.outputs.workspaceResourceId
 output collectorJobName string = core.outputs.collectorJobName
-output nextSteps string = 'Open Azure Monitor > Workbooks > "Azure Maintenance Ledger". The collector job runs hourly at :15 UTC and the first run loads the history, so data appears within about 90 minutes. See the Data health tab.'
+output nextSteps string = 'Open Azure Monitor > Workbooks > "Azure Maintenance Ledger". The collector job runs hourly at :15 UTC and the first run loads the history, so data appears within about 90 minutes. The Executive summary says "Waiting for the first data collection" until then.'

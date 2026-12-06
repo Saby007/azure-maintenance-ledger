@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ICONS = ROOT / "docs" / "diagram" / "icons"
 OUT = ROOT / "docs" / "images" / "architecture.svg"
 
-W, H = 1720, 1000
+W, H = 1720, 1110
 FONT = "Segoe UI, Helvetica, Arial, sans-serif"
 BLUE, GREY, INK, MUTED = "#0078D4", "#8A8886", "#1B1B1B", "#605E5C"
 
@@ -82,8 +82,8 @@ def build() -> str:
 
     # ---- zones
     zone(40, 100, 300, 520, "Each target subscription", "subscriptions", "#F3F9FD", BLUE)
-    zone(40, 650, 300, 320, "Public internet", "globe", "#FAFAFA", GREY, dash=True)
-    zone(380, 100, 1090, 560, "Resource group rg-azure-maintenance-ledger (customer tenant)", "resource-groups", "#F8FAFC", BLUE)
+    zone(40, 650, 300, 330, "Public internet", "globe", "#FAFAFA", GREY, dash=True)
+    zone(380, 100, 1090, 700, "Resource group rg-azure-maintenance-ledger (customer tenant)", "resource-groups", "#F8FAFC", BLUE)
 
     # ---- subscription side
     card(190, 205, 200, 120, "activity-log", "Activity Log", ["ServiceHealth + ResourceHealth", "events"])
@@ -92,8 +92,8 @@ def build() -> str:
     arrow([(190, 265), (190, 290)])
 
     # ---- public side
-    card(190, 745, 200, 120, "globe", "Azure status history", ["public post-incident", "reviews (PIRs)"])
-    card(190, 895, 200, 120, "code", "GitHub", ["release/app.zip", "(the job's code)"])
+    card(190, 750, 200, 120, "globe", "Azure status history", ["public post-incident", "reviews (PIRs), optional"])
+    card(190, 900, 200, 120, "code", "GitHub", ["source of the image build", "(fork or pin a commit)"])
 
     # ---- collector job
     add('<rect x="410" y="430" width="260" height="200" rx="8" fill="#FFFFFF" stroke="#C8C6C4" filter="url(#shadow)"/>')
@@ -103,7 +103,10 @@ def build() -> str:
     add(text(540, 548, "Collector: aml-collect", 13, "600", anchor="middle"))
     add(text(540, 565, "Container Apps Job, hourly at :15 UTC", 11, fill=MUTED, anchor="middle"))
     add(text(540, 579, "consumption profile, no storage account", 11, fill=MUTED, anchor="middle"))
-    add(text(540, 593, "runs only the tasks that are due", 11, fill=MUTED, anchor="middle"))
+    add(text(540, 593, "image from the registry, runs what is due", 11, fill=MUTED, anchor="middle"))
+
+    # ---- registry
+    card(540, 730, 200, 120, "container-registry", "Container Registry", ["Basic, aml-collector:v1", "pull via user-assigned identity"])
 
     # ---- ingest and store
     card(820, 530, 170, 120, "data-collection-rule", "Data Collection Rule", ["Direct, Logs Ingestion API", "aml-dcr"])
@@ -123,10 +126,12 @@ def build() -> str:
     arrow([(670, 530), (735, 530)])
     arrow([(820, 470), (820, 375)])
     add(text(832, 428, "Logs Ingestion API", 11, fill=MUTED))
-    arrow([(470, 630), (470, 745), (290, 745)])
-    arrow([(540, 630), (540, 895), (290, 895)])
-    add(text(480, 738, "monthly", 11, fill=MUTED))
-    add(text(528, 888, "each run", 11, fill=MUTED, anchor="end"))
+    arrow([(410, 600), (365, 600), (365, 750), (290, 750)])
+    add(text(296, 742, "monthly", 11, fill=MUTED))
+    arrow([(290, 900), (540, 900), (540, 790)])
+    add(text(455, 892, "built once", 11, fill=MUTED, anchor="middle"))
+    arrow([(540, 670), (540, 630)])
+    add(text(556, 655, "pull image", 11, fill=MUTED))
     arrow([(540, 430), (540, 360), (700, 360)], dashed=True)
     add(text(560, 352, "state + watermarks", 11, fill=MUTED))
     arrow([(940, 300), (1000, 300)])
@@ -135,25 +140,25 @@ def build() -> str:
     arrow([(1540, 200), (1445, 200)])
     add(text(1492, 190, "view", 11, fill=MUTED, anchor="middle"))
 
-    for n, (x, y) in enumerate([(400, 320), (350, 520), (702, 530), (820, 425), (400, 745), (540, 395), (970, 300), (1237, 250)], start=1):
+    for x, y, n in [(400, 320, 1), (365, 900, 2), (540, 650, 3), (350, 520, 4), (702, 530, 5), (820, 425, 5),
+                    (365, 675, 6), (540, 395, 7), (970, 300, 8), (1237, 250, 8)]:
         badge(x, y, n)
-    badge(420, 895, 5)
     # ---- legend
-    add('<rect x="580" y="690" width="1110" height="285" rx="10" fill="#FFFFFF" stroke="#C8C6C4"/>')
-    add(text(604, 720, "How it works", 15, "600"))
+    add('<rect x="580" y="825" width="1110" height="270" rx="10" fill="#FFFFFF" stroke="#C8C6C4"/>')
+    add(text(604, 855, "How it works", 15, "600"))
     steps = [
         "Each target subscription exports Service Health and Resource Health events from its Activity Log to the workspace (AzureActivity table, free ingestion).",
-        "Every hour the job queries Azure Resource Graph and the ARM REST APIs with its managed identity (Reader on each subscription): events, inventory, VM annotations and history.",
-        "The job sends rows to the Data Collection Rule's Logs Ingestion API (Monitoring Metrics Publisher). Ingestion is append-only and idempotent.",
-        "The rule writes them to the custom tables of the Log Analytics workspace.",
-        "Monthly: public post-incident reviews from the Azure status site. On each run: the job's code (release/app.zip) from GitHub.",
+        "At deployment, once: a registry task builds the collector image from a pinned GitHub commit and stores it in the customer's own registry.",
+        "Every hour the job pulls that image with a user-assigned identity (AcrPull only). No GitHub or PyPI access is needed at run time.",
+        "The job queries Resource Graph and the ARM REST APIs with its managed identity (Reader on each subscription): events, inventory, VM annotations, history.",
+        "The job sends rows to the Data Collection Rule (Monitoring Metrics Publisher), which writes them to the workspace's custom tables. Ingestion is append-only and idempotent.",
+        "Monthly and optional: public post-incident reviews from the Azure status site.",
         "The job reads its watermarks and step markers back from the workspace (Log Analytics Reader).",
-        "KQL functions deduplicate the tables, classify planned and unplanned, and compute downtime intervals and availability.",
-        "The Workbook, the stale-ingest alert and the quarterly report all read these functions.",
+        "KQL functions deduplicate, classify planned and unplanned, and compute downtime and availability. The Workbook, the stale-ingest alert and the quarterly report read them.",
     ]
     for i, s in enumerate(steps):
         col, row = divmod(i, 4)
-        x, y = 604 + col * 545, 752 + row * 54
+        x, y = 604 + col * 545, 888 + row * 54
         add(f'<circle cx="{x + 11}" cy="{y - 4}" r="11" fill="{BLUE}"/>')
         add(text(x + 11, y, str(i + 1), 12, "700", "#FFFFFF", "middle"))
         for j, ln in enumerate(textwrap.wrap(s, 74)):

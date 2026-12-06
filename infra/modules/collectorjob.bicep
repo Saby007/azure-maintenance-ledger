@@ -1,26 +1,19 @@
 // Scheduled collector as an Azure Container Apps Job (consumption). No storage account is used, so it also works in
-// subscriptions where policy disables public access on storage. The job downloads the collector package from a public URL
-// at each run, installs its dependencies and runs `python -m collector.job collect`. Authentication is the job's managed identity.
+// subscriptions where policy disables public access on storage. The job runs the collector image from the customer's own
+// container registry (infra/modules/collectorimage.bicep) and needs no access to GitHub or PyPI. Authentication is the job's
+// system-assigned managed identity; a separate user-assigned identity with AcrPull is used only to pull the image.
 param location string
 param prefix string
 param workspaceId string
-param packageUri string
+@description('Full image reference in the customer registry, for example myacr.azurecr.io/aml-collector:v1.')
+param image string
+param registryServer string
+param pullIdentityId string
 param tags object = {}
 @description('Environment variables for the collector.')
 param appSettings object = {}
 @description('UTC cron schedule. Hourly: the job only does what is due (see src/collector/job.py).')
 param cron string = '15 * * * *'
-param image string = 'mcr.microsoft.com/azurelinux/base/python:3.12'
-
-var script = '''
-set -e
-cd /tmp
-python3 -m pip install -q --no-cache-dir --disable-pip-version-check requests
-python3 -c "import os,requests,zipfile;r=requests.get(os.environ['AML_PACKAGE_URL'],timeout=120);r.raise_for_status();open('app.zip','wb').write(r.content);zipfile.ZipFile('app.zip').extractall('app')"
-cd app
-python3 -m pip install -q --no-cache-dir --disable-pip-version-check -r requirements.txt
-PYTHONPATH=. python3 -m collector.job collect
-'''
 
 resource env 'Microsoft.App/managedEnvironments@2024-03-01' = {
   name: '${prefix}-env'
@@ -48,13 +41,19 @@ resource job 'Microsoft.App/jobs@2024-03-01' = {
   name: '${prefix}-collect'
   location: location
   tags: tags
-  identity: { type: 'SystemAssigned' }
+  identity: {
+    type: 'SystemAssigned, UserAssigned'
+    userAssignedIdentities: { '${pullIdentityId}': {} }
+  }
   properties: {
     environmentId: env.id
     configuration: {
       triggerType: 'Schedule'
       replicaTimeout: 1800
       replicaRetryLimit: 0
+      registries: [
+        { server: registryServer, identity: pullIdentityId }
+      ]
       scheduleTriggerConfig: {
         cronExpression: cron
         parallelism: 1
@@ -67,11 +66,9 @@ resource job 'Microsoft.App/jobs@2024-03-01' = {
           name: 'collector'
           image: image
           resources: { cpu: json('0.5'), memory: '1Gi' }
-          command: ['/bin/sh', '-c']
-          args: [replace(script, '\r', '')] // strip CR so the script also works when this file is saved with Windows line endings
-          env: [for k in objectKeys(union({ AML_PACKAGE_URL: packageUri }, appSettings)): {
+          env: [for k in objectKeys(appSettings): {
             name: k
-            value: union({ AML_PACKAGE_URL: packageUri }, appSettings)[k]
+            value: appSettings[k]
           }]
         }
       ]

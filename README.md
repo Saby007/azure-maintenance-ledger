@@ -17,24 +17,26 @@ Click the button, sign in, pick the subscription and a region, review the parame
 | Resource group | `rg-azure-maintenance-ledger` (name is a parameter) |
 | Log Analytics workspace + 9 custom tables | dedicated, 730-day retention, 0.5 GB/day cap |
 | Direct DCR | Logs Ingestion API endpoint, no DCE |
-| 10 KQL functions + the **Azure Maintenance Ledger Workbook** | ten tabs; open it from Azure Monitor -> Workbooks |
-| Collector: Container Apps Job (hourly) | managed identity, **no storage account**, no Application Insights; downloads [release/app.zip](release/app.zip) at each run |
+| 10 KQL functions + the **Azure Maintenance Ledger Workbook** | eight tabs; open it from Azure Monitor -> Workbooks |
+| Container registry (Basic) | holds the collector image, built **once** at deployment from this repository by a registry task; pulled with a user-assigned identity that has only `AcrPull` (no admin user, no keys) |
+| Collector: Container Apps Job (hourly) | runs that image; managed identity, **no storage account**, no Application Insights, no GitHub or PyPI access at run time |
 | Roles | Reader on the subscription, Monitoring Metrics Publisher on the DCR, Log Analytics Reader on the workspace |
 | Activity Log export | ServiceHealth + ResourceHealth to the new workspace (diagnostic setting `aml-export`) |
 | Stale-ingest alert | optional email via `alertEmail` |
 
 The collector job runs hourly at :15 UTC. Its first runs load the service catalog, public PIRs, the Service Health history (365 days through REST), the Resource Health history (89 days), the resource inventory and VM annotations; a step that fails (for example a role still propagating) is retried at the next run. Afterwards each task runs when due (Service Health on every hourly run, so open incidents show within the hour; inventory daily; VM annotations every 5 h; PIRs monthly; planning ranges daily). **Expect data in the Workbook within about 90 minutes of the deployment finishing**; until then the Executive summary says it is waiting for the first data collection.
 
-Requirements: **Owner** on the subscription (or Contributor plus User Access Administrator), because the template creates role assignments, and the `Microsoft.App`, `Microsoft.Insights` and `Microsoft.OperationalInsights` resource providers registered (they are on by default in most subscriptions).
+Requirements: **Owner** on the subscription (or Contributor plus User Access Administrator), because the template creates role assignments, and the `Microsoft.App`, `Microsoft.ContainerRegistry`, `Microsoft.Insights`, `Microsoft.ManagedIdentity` and `Microsoft.OperationalInsights` resource providers registered (they are on by default in most subscriptions). The subscription must allow Azure Container Registry tasks (they are not available on free or trial subscriptions) and a registry with public network access.
 
 **Before you click**
 - If the subscription already has a diagnostic setting named `aml-export` that points elsewhere, set `activityLogExportName` to another name (the template would overwrite it). Subscriptions are limited to 5 diagnostic settings.
-- The collector needs outbound internet access to raw.githubusercontent.com, pypi.org and Azure endpoints. It uses no storage account, so policies that disable public access on storage (common in governed subscriptions) do not affect it.
-- The job downloads and runs the code in [release/app.zip](release/app.zip) from this repository at every run. To control updates, fork the repository or pin the `packageUri` parameter to a commit or tag URL.
+- **At run time** the collector only needs Azure endpoints (Resource Manager, Resource Graph, Log Analytics and the DCR endpoint) and the registry. It does **not** need GitHub or PyPI. Public PIR collection additionally reads `azure.status.microsoft` (turn `enablePirs` off in a locked-down network). It uses no storage account, so policies that disable public access on storage do not affect it.
+- **At deployment** the registry task builds the image from `sourceRepoUrl` at `sourceRef` (default: this repository, `main`). This is the only time the code is fetched from GitHub, and the build runs on Azure's task agents, not on your network. To control exactly what runs, fork the repository and/or pin `sourceRef` to a commit or tag. The deployment waits for the build and fails if it fails.
+- **To run new code**, set a new `imageTag` (for example `v2`) and redeploy: an unchanged tag is not rebuilt.
 - Public PIR collection uses an undocumented Microsoft endpoint. Turn `enablePirs` off if that is not acceptable for your organisation.
 - More subscriptions: pass them in `additionalSubscriptionIds`, then run `scripts\grant-reader.ps1` and `scripts\enable-export.ps1` for each one (see "Add a subscription").
 
-Rebuild the button's files after changing the source: `az bicep build --file infra\azuredeploy.bicep --outfile infra\azuredeploy.json` and `scripts\build-package.ps1`, then commit `infra/azuredeploy.json` and `release/app.zip`.
+Rebuild the button's template after changing the Bicep: `az bicep build --file infra\azuredeploy.bicep --outfile infra\azuredeploy.json`, then commit `infra/azuredeploy.json`. Code changes need no packaging step: they are built from the repository into the image at deployment.
 
 ## Architecture
 
@@ -68,7 +70,7 @@ python tools\load_reference.py                                           # servi
 python -m collector.backfill --only forecast                             # planning ranges
 ```
 
-Your identity needs Monitoring Metrics Publisher on the DCR to ingest from your machine. For extra subscriptions the collector job needs Reader on each: `.\scripts\grant-reader.ps1 -PrincipalId <collectorPrincipalId> [-Apply]`. The job picks up new code on its next run.
+Your identity needs Monitoring Metrics Publisher on the DCR to ingest from your machine. For extra subscriptions the collector job needs Reader on each: `.\scripts\grant-reader.ps1 -PrincipalId <collectorPrincipalId> [-Apply]`. New code reaches the job when you deploy with a new `imageTag`.
 
 The Workbook is deployed by `deploy.ps1` (Azure portal -> Monitor -> Workbooks -> "Azure Maintenance Ledger"). Viewers need Reader on the workbook and Log Analytics Reader on the workspace.
 

@@ -10,6 +10,7 @@ Target: single-digit US dollars per month. Serverless, Analytics-plan tables onl
 | Custom tables (9) | pay-as-you-go ingestion; Analytics plan; 730-day retention (data beyond 31 days is billed per GB-month) | see "Measured" |
 | Collector: Container Apps Job (consumption, 0.5 vCPU / 1 GiB, hourly) | 24 runs/day, most only a few seconds of work (state check, nothing due); the first runs and the daily run are 1-3 minutes. About 1,500 vCPU-seconds and 3,000 GiB-seconds per day at the worst case | inside the monthly free grant (180,000 vCPU-s and 360,000 GiB-s per subscription); estimate, not yet measured |
 | Container Apps environment console logs to the workspace | a few KB per run | cents |
+| Azure Container Registry (Basic) holding the collector image | one registry, one small image; the one-time image build runs as an ACR task (a minute or two of task time) | about US$5/month; confirm current ACR pricing |
 | Scheduled-query alert (hourly) | one rule | roughly US$0.5-1.5/month; confirm current Azure Monitor pricing |
 | Workbook, budget, KQL functions, DCR | no charge | US$0 |
 | Workspace daily cap | 0.5 GB/day hard cap | bounds the worst case: 15 GB/month |

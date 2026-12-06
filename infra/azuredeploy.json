@@ -5,7 +5,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.43.8.12551",
-      "templateHash": "3754900253329114801"
+      "templateHash": "3970796831404528258"
     }
   },
   "parameters": {
@@ -108,11 +108,25 @@
         "description": "Create a monthly cost budget alert (needs alertEmail)."
       }
     },
-    "packageUri": {
+    "sourceRepoUrl": {
       "type": "string",
-      "defaultValue": "https://raw.githubusercontent.com/Saby007/azure-maintenance-ledger/main/release/app.zip",
+      "defaultValue": "https://github.com/Saby007/azure-maintenance-ledger.git",
       "metadata": {
-        "description": "Public URL of the collector code package (zip) that the scheduled job downloads at each run. Pin it to a commit or tag URL to control updates."
+        "description": "Git repository the registry task builds the collector image from, once, at deployment. Fork it to control the code."
+      }
+    },
+    "sourceRef": {
+      "type": "string",
+      "defaultValue": "main",
+      "metadata": {
+        "description": "Branch, tag or commit to build. Pin a commit or tag to control exactly which code is built."
+      }
+    },
+    "imageTag": {
+      "type": "string",
+      "defaultValue": "v1",
+      "metadata": {
+        "description": "Collector image tag. Change it (and redeploy) to build and run new code: an unchanged tag is not rebuilt."
       }
     },
     "enableActivityLogExport": {
@@ -187,8 +201,14 @@
           "subscriptionIds": {
             "value": "[variables('subscriptionList')]"
           },
-          "packageUri": {
-            "value": "[parameters('packageUri')]"
+          "sourceRepoUrl": {
+            "value": "[parameters('sourceRepoUrl')]"
+          },
+          "sourceRef": {
+            "value": "[parameters('sourceRef')]"
+          },
+          "imageTag": {
+            "value": "[parameters('imageTag')]"
           },
           "enablePirs": {
             "value": "[parameters('enablePirs')]"
@@ -207,7 +227,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.43.8.12551",
-              "templateHash": "9904159919551870175"
+              "templateHash": "13588192341591231389"
             }
           },
           "parameters": {
@@ -257,11 +277,25 @@
                 "description": "Comma-separated subscription ids the collector reads. Empty = config/subscriptions.json in the package."
               }
             },
-            "packageUri": {
+            "sourceRepoUrl": {
               "type": "string",
-              "defaultValue": "https://raw.githubusercontent.com/Saby007/azure-maintenance-ledger/main/release/app.zip",
+              "defaultValue": "https://github.com/Saby007/azure-maintenance-ledger.git",
               "metadata": {
-                "description": "Public URL of the collector code package (zip) the scheduled job downloads at each run. Pin it to a commit or tag URL to control updates."
+                "description": "Git repository the registry task builds the collector image from, once, at deployment. Fork it to control the code."
+              }
+            },
+            "sourceRef": {
+              "type": "string",
+              "defaultValue": "main",
+              "metadata": {
+                "description": "Branch, tag or commit to build. Pin a commit or tag to control exactly which code is built."
+              }
+            },
+            "imageTag": {
+              "type": "string",
+              "defaultValue": "v1",
+              "metadata": {
+                "description": "Collector image tag. Change it (and redeploy) to build and run new code: an unchanged tag is not rebuilt."
               }
             },
             "deployCollector": {
@@ -1555,6 +1589,162 @@
               "condition": "[parameters('deployCollector')]",
               "type": "Microsoft.Resources/deployments",
               "apiVersion": "2025-04-01",
+              "name": "collector-image",
+              "properties": {
+                "expressionEvaluationOptions": {
+                  "scope": "inner"
+                },
+                "mode": "Incremental",
+                "parameters": {
+                  "location": {
+                    "value": "[parameters('location')]"
+                  },
+                  "prefix": {
+                    "value": "[parameters('prefix')]"
+                  },
+                  "tags": {
+                    "value": "[variables('tags')]"
+                  },
+                  "sourceRepoUrl": {
+                    "value": "[parameters('sourceRepoUrl')]"
+                  },
+                  "sourceRef": {
+                    "value": "[parameters('sourceRef')]"
+                  },
+                  "imageTag": {
+                    "value": "[parameters('imageTag')]"
+                  }
+                },
+                "template": {
+                  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+                  "contentVersion": "1.0.0.0",
+                  "metadata": {
+                    "_generator": {
+                      "name": "bicep",
+                      "version": "0.43.8.12551",
+                      "templateHash": "17961810401124185181"
+                    }
+                  },
+                  "parameters": {
+                    "location": {
+                      "type": "string"
+                    },
+                    "prefix": {
+                      "type": "string"
+                    },
+                    "tags": {
+                      "type": "object",
+                      "defaultValue": {}
+                    },
+                    "sourceRepoUrl": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "Git repository the ACR task builds from. Fork it to control the code."
+                      }
+                    },
+                    "sourceRef": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "Branch, tag or commit to build. Pin a commit or tag to control exactly which code is built."
+                      }
+                    },
+                    "imageTag": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "Image tag. Change it to build and deploy new code: an unchanged tag is not rebuilt."
+                      }
+                    }
+                  },
+                  "variables": {
+                    "imageName": "aml-collector",
+                    "acrPullRole": "7f951dda-4ed3-4680-a7ca-43fe172d538d"
+                  },
+                  "resources": [
+                    {
+                      "type": "Microsoft.ContainerRegistry/registries",
+                      "apiVersion": "2023-07-01",
+                      "name": "[format('{0}{1}', parameters('prefix'), uniqueString(resourceGroup().id))]",
+                      "location": "[parameters('location')]",
+                      "tags": "[parameters('tags')]",
+                      "sku": {
+                        "name": "Basic"
+                      },
+                      "properties": {
+                        "adminUserEnabled": false
+                      }
+                    },
+                    {
+                      "type": "Microsoft.ManagedIdentity/userAssignedIdentities",
+                      "apiVersion": "2023-01-31",
+                      "name": "[format('{0}-pull', parameters('prefix'))]",
+                      "location": "[parameters('location')]",
+                      "tags": "[parameters('tags')]"
+                    },
+                    {
+                      "type": "Microsoft.Authorization/roleAssignments",
+                      "apiVersion": "2022-04-01",
+                      "scope": "[resourceId('Microsoft.ContainerRegistry/registries', format('{0}{1}', parameters('prefix'), uniqueString(resourceGroup().id)))]",
+                      "name": "[guid(resourceId('Microsoft.ContainerRegistry/registries', format('{0}{1}', parameters('prefix'), uniqueString(resourceGroup().id))), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-pull', parameters('prefix'))), variables('acrPullRole'))]",
+                      "properties": {
+                        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('acrPullRole'))]",
+                        "principalId": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-pull', parameters('prefix'))), '2023-01-31').principalId]",
+                        "principalType": "ServicePrincipal"
+                      },
+                      "dependsOn": [
+                        "[resourceId('Microsoft.ContainerRegistry/registries', format('{0}{1}', parameters('prefix'), uniqueString(resourceGroup().id)))]",
+                        "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-pull', parameters('prefix')))]"
+                      ]
+                    },
+                    {
+                      "type": "Microsoft.ContainerRegistry/registries/taskRuns",
+                      "apiVersion": "2019-06-01-preview",
+                      "name": "[format('{0}/{1}', format('{0}{1}', parameters('prefix'), uniqueString(resourceGroup().id)), format('build{0}', uniqueString(parameters('sourceRepoUrl'), parameters('sourceRef'), parameters('imageTag'))))]",
+                      "properties": {
+                        "runRequest": {
+                          "type": "DockerBuildRequest",
+                          "sourceLocation": "[format('{0}#{1}', parameters('sourceRepoUrl'), parameters('sourceRef'))]",
+                          "dockerFilePath": "Dockerfile",
+                          "imageNames": [
+                            "[format('{0}:{1}', variables('imageName'), parameters('imageTag'))]"
+                          ],
+                          "isPushEnabled": true,
+                          "noCache": false,
+                          "platform": {
+                            "os": "Linux",
+                            "architecture": "amd64"
+                          }
+                        }
+                      },
+                      "dependsOn": [
+                        "[resourceId('Microsoft.ContainerRegistry/registries', format('{0}{1}', parameters('prefix'), uniqueString(resourceGroup().id)))]"
+                      ]
+                    }
+                  ],
+                  "outputs": {
+                    "registryServer": {
+                      "type": "string",
+                      "value": "[reference(resourceId('Microsoft.ContainerRegistry/registries', format('{0}{1}', parameters('prefix'), uniqueString(resourceGroup().id))), '2023-07-01').loginServer]"
+                    },
+                    "image": {
+                      "type": "string",
+                      "value": "[format('{0}/{1}:{2}', reference(resourceId('Microsoft.ContainerRegistry/registries', format('{0}{1}', parameters('prefix'), uniqueString(resourceGroup().id))), '2023-07-01').loginServer, variables('imageName'), parameters('imageTag'))]"
+                    },
+                    "pullIdentityId": {
+                      "type": "string",
+                      "value": "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', format('{0}-pull', parameters('prefix')))]"
+                    },
+                    "registryName": {
+                      "type": "string",
+                      "value": "[format('{0}{1}', parameters('prefix'), uniqueString(resourceGroup().id))]"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "condition": "[parameters('deployCollector')]",
+              "type": "Microsoft.Resources/deployments",
+              "apiVersion": "2025-04-01",
               "name": "collector-job",
               "properties": {
                 "expressionEvaluationOptions": {
@@ -1571,8 +1761,14 @@
                   "workspaceId": {
                     "value": "[reference(resourceId('Microsoft.Resources/deployments', 'workspace'), '2025-04-01').outputs.id.value]"
                   },
-                  "packageUri": {
-                    "value": "[parameters('packageUri')]"
+                  "image": {
+                    "value": "[coalesce(tryGet(if(parameters('deployCollector'), reference(resourceId('Microsoft.Resources/deployments', 'collector-image'), '2025-04-01'), null()), 'outputs', 'image', 'value'), '')]"
+                  },
+                  "registryServer": {
+                    "value": "[coalesce(tryGet(if(parameters('deployCollector'), reference(resourceId('Microsoft.Resources/deployments', 'collector-image'), '2025-04-01'), null()), 'outputs', 'registryServer', 'value'), '')]"
+                  },
+                  "pullIdentityId": {
+                    "value": "[coalesce(tryGet(if(parameters('deployCollector'), reference(resourceId('Microsoft.Resources/deployments', 'collector-image'), '2025-04-01'), null()), 'outputs', 'pullIdentityId', 'value'), '')]"
                   },
                   "tags": {
                     "value": "[variables('tags')]"
@@ -1595,7 +1791,7 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.43.8.12551",
-                      "templateHash": "18298833115439910973"
+                      "templateHash": "5661905361882390791"
                     }
                   },
                   "parameters": {
@@ -1608,7 +1804,16 @@
                     "workspaceId": {
                       "type": "string"
                     },
-                    "packageUri": {
+                    "image": {
+                      "type": "string",
+                      "metadata": {
+                        "description": "Full image reference in the customer registry, for example myacr.azurecr.io/aml-collector:v1."
+                      }
+                    },
+                    "registryServer": {
+                      "type": "string"
+                    },
+                    "pullIdentityId": {
                       "type": "string"
                     },
                     "tags": {
@@ -1628,14 +1833,7 @@
                       "metadata": {
                         "description": "UTC cron schedule. Hourly: the job only does what is due (see src/collector/job.py)."
                       }
-                    },
-                    "image": {
-                      "type": "string",
-                      "defaultValue": "mcr.microsoft.com/azurelinux/base/python:3.12"
                     }
-                  },
-                  "variables": {
-                    "script": "set -e\ncd /tmp\npython3 -m pip install -q --no-cache-dir --disable-pip-version-check requests\npython3 -c \"import os,requests,zipfile;r=requests.get(os.environ['AML_PACKAGE_URL'],timeout=120);r.raise_for_status();open('app.zip','wb').write(r.content);zipfile.ZipFile('app.zip').extractall('app')\"\ncd app\npython3 -m pip install -q --no-cache-dir --disable-pip-version-check -r requirements.txt\nPYTHONPATH=. python3 -m collector.job collect\n"
                   },
                   "resources": [
                     {
@@ -1680,7 +1878,10 @@
                       "location": "[parameters('location')]",
                       "tags": "[parameters('tags')]",
                       "identity": {
-                        "type": "SystemAssigned"
+                        "type": "SystemAssigned, UserAssigned",
+                        "userAssignedIdentities": {
+                          "[format('{0}', parameters('pullIdentityId'))]": {}
+                        }
                       },
                       "properties": {
                         "environmentId": "[resourceId('Microsoft.App/managedEnvironments', format('{0}-env', parameters('prefix')))]",
@@ -1688,6 +1889,12 @@
                           "triggerType": "Schedule",
                           "replicaTimeout": 1800,
                           "replicaRetryLimit": 0,
+                          "registries": [
+                            {
+                              "server": "[parameters('registryServer')]",
+                              "identity": "[parameters('pullIdentityId')]"
+                            }
+                          ],
                           "scheduleTriggerConfig": {
                             "cronExpression": "[parameters('cron')]",
                             "parallelism": 1,
@@ -1700,10 +1907,10 @@
                               "copy": [
                                 {
                                   "name": "env",
-                                  "count": "[length(objectKeys(union(createObject('AML_PACKAGE_URL', parameters('packageUri')), parameters('appSettings'))))]",
+                                  "count": "[length(objectKeys(parameters('appSettings')))]",
                                   "input": {
-                                    "name": "[objectKeys(union(createObject('AML_PACKAGE_URL', parameters('packageUri')), parameters('appSettings')))[copyIndex('env')]]",
-                                    "value": "[union(createObject('AML_PACKAGE_URL', parameters('packageUri')), parameters('appSettings'))[objectKeys(union(createObject('AML_PACKAGE_URL', parameters('packageUri')), parameters('appSettings')))[copyIndex('env')]]]"
+                                    "name": "[objectKeys(parameters('appSettings'))[copyIndex('env')]]",
+                                    "value": "[parameters('appSettings')[objectKeys(parameters('appSettings'))[copyIndex('env')]]]"
                                   }
                                 }
                               ],
@@ -1712,14 +1919,7 @@
                               "resources": {
                                 "cpu": "[json('0.5')]",
                                 "memory": "1Gi"
-                              },
-                              "command": [
-                                "/bin/sh",
-                                "-c"
-                              ],
-                              "args": [
-                                "[replace(variables('script'), '\r', '')]"
-                              ]
+                              }
                             }
                           ]
                         }
@@ -1742,6 +1942,7 @@
                 }
               },
               "dependsOn": [
+                "[resourceId('Microsoft.Resources/deployments', 'collector-image')]",
                 "[resourceId('Microsoft.Resources/deployments', 'dcr')]",
                 "[resourceId('Microsoft.Resources/deployments', 'workspace')]"
               ]
@@ -2404,7 +2605,7 @@
     },
     "nextSteps": {
       "type": "string",
-      "value": "Open Azure Monitor > Workbooks > \"Azure Maintenance Ledger\". The collector job runs hourly at :15 UTC and the first run loads the history, so data appears within about 90 minutes. See the Data health tab."
+      "value": "Open Azure Monitor > Workbooks > \"Azure Maintenance Ledger\". The collector job runs hourly at :15 UTC and the first run loads the history, so data appears within about 90 minutes. The Executive summary says \"Waiting for the first data collection\" until then."
     }
   }
 }

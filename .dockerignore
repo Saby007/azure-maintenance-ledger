@@ -1,0 +1,9 @@
+*
+!requirements.txt
+!src/collector/**
+!src/analytics/**
+!kql/**
+!config/**
+!reference/**
+**/__pycache__
+**/*.pyc
