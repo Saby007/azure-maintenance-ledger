@@ -21,6 +21,8 @@ jobs:
         run: pytest -q
       - name: workbook template is up to date
         run: python tools/build_workbook.py --check
+      - name: architecture diagram is up to date
+        run: python tools/build_diagram.py --check
       - name: secret scan
         run: python tools/secret_scan.py
       - name: bicep build
