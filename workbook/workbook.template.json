@@ -321,22 +321,6 @@
       "style": "link"
      },
      {
-      "id": "04c0d64d-4fc3-5400-8d43-81b8f8338b45",
-      "cellValue": "tab",
-      "linkTarget": "parameter",
-      "linkLabel": "🔮 Expected downtime",
-      "subTarget": "planner",
-      "style": "link"
-     },
-     {
-      "id": "e9f29d98-f0e4-5fbc-9527-2ea254bbef27",
-      "cellValue": "tab",
-      "linkTarget": "parameter",
-      "linkLabel": "❤️ Data health",
-      "subTarget": "health",
-      "style": "link"
-     },
-     {
       "id": "4234f74b-f119-5830-803f-e579f426d2c7",
       "cellValue": "tab",
       "linkTarget": "parameter",
@@ -366,10 +350,10 @@
       "type": 3,
       "content": {
        "version": "KqlItem/1.0",
-       "query": "let es = AzMaintenance_EventServices({IncludeSynthetic})\n    | where impact_start_utc between ({TimeRange:start} .. {TimeRange:end})\n    | where '*' in ({Subscriptions}) or subscription_id in ({Subscriptions})\n    | where '*' in ({Category}) or category in ({Category})\n    | where '*' in ({Service}) or service in ({Service})\n    | where '*' in ({Region}) or region in ({Region});\nlet iv = AzMaintenance_ResourceIntervals({IncludeSynthetic})\n    | where '*' in ({Subscriptions}) or subscription_id in ({Subscriptions})\n    | where '*' in ({Category}) or category in ({Category})\n    | where '*' in ({Service}) or service_name in ({Service})\n    | where end_utc > {TimeRange:start} and start_utc < {TimeRange:end}\n    | where {IncludeUserInitiated} or not(user_initiated);\nlet open_u = toscalar(es | where is_open and class == \"Unplanned\" | summarize dcount(tracking_id));\nlet down_now = toscalar(iv | where state =~ \"Unavailable\" and is_open and not(stale_open) | summarize dcount(resource_id));\nlet recent = toscalar(es | where class == \"Unplanned\" and impact_start_utc > ago(7d) | summarize dcount(tracking_id));\nlet soon = toscalar(AzMaintenance_Planned({IncludeSynthetic}) | where upcoming and window_start_utc < now() + 14d | summarize dcount(tracking_id));\nlet stale_src = toscalar(AzMaintenance_DataHealth({IncludeSynthetic}) | where section == \"ingest\" and status == \"STALE\" | summarize count());\nlet att = datatable(order: int)[1, 2, 3, 4, 5]\n| extend status = case(order == 1, iff(open_u > 0, \"bad\", \"good\"),\n                       order == 2, iff(down_now > 0, \"bad\", \"good\"),\n                       order == 3, iff(recent > 0, \"warn\", \"good\"),\n                       order == 4, iff(soon > 0, \"info\", \"good\"),\n                       iff(stale_src > 0, \"warn\", \"good\")),\n         message = case(order == 1, iff(open_u > 0, strcat(open_u, \" Azure incident(s) still open\"), \"No Azure incidents are open right now\"),\n                        order == 2, iff(down_now > 0, strcat(down_now, \" resource(s) unavailable right now\"), \"All tracked resources are available\"),\n                        order == 3, iff(recent > 0, strcat(recent, \" unplanned event(s) in the last 7 days\"), \"No unplanned events in the last 7 days\"),\n                        order == 4, iff(soon > 0, strcat(soon, \" planned maintenance notice(s) in the next 14 days\"), \"No planned maintenance in the next 14 days\"),\n                        iff(stale_src > 0, strcat(stale_src, \" data source(s) have not reported in 36 hours\"), \"All data sources are reporting\")),\n         detail = case(order == 1, iff(open_u > 0, \"Click to see the longest events (Timeline tab)\", \"Nothing to do\"),\n                       order == 2, iff(down_now > 0, \"Click to see which resources (Resources tab)\", \"Nothing to do\"),\n                       order == 3, iff(recent > 0, \"Click to see the details (Timeline tab)\", \"Nothing to do\"),\n                       order == 4, iff(soon > 0, \"Click to see dates and services (Planned maintenance tab)\", \"Nothing to do\"),\n                       iff(stale_src > 0, \"Numbers may be out of date. Click to open the Data health tab\", \"Numbers are up to date\")),\n         go = case(order == 1, \"timeline\", order == 2, \"resources\", order == 3, \"timeline\", order == 4, \"planned\", \"health\");\natt\n| summarize bad = countif(status == \"bad\"), warn = countif(status == \"warn\")\n| project metric = case(bad > 0, \"Action needed\", warn > 0, \"Worth a look\", \"All clear\"),\n          value = todouble(bad + warn),\n          subtitle = case(bad > 0, \"Something is unavailable or still open right now. See the checklist below.\",\n                          warn > 0, \"No outright problems, but some points need a look. See the checklist below.\",\n                          \"Nothing needs your attention right now.\"),\n          status = case(bad > 0, \"bad\", warn > 0, \"warn\", \"good\"),\n          go = \"timeline\"\n",
+       "query": "let es = AzMaintenance_EventServices({IncludeSynthetic})\n    | where impact_start_utc between ({TimeRange:start} .. {TimeRange:end})\n    | where '*' in ({Subscriptions}) or subscription_id in ({Subscriptions})\n    | where '*' in ({Category}) or category in ({Category})\n    | where '*' in ({Service}) or service in ({Service})\n    | where '*' in ({Region}) or region in ({Region});\nlet iv = AzMaintenance_ResourceIntervals({IncludeSynthetic})\n    | where '*' in ({Subscriptions}) or subscription_id in ({Subscriptions})\n    | where '*' in ({Category}) or category in ({Category})\n    | where '*' in ({Service}) or service_name in ({Service})\n    | where end_utc > {TimeRange:start} and start_utc < {TimeRange:end}\n    | where {IncludeUserInitiated} or not(user_initiated);\nlet open_u = toscalar(es | where is_open and class == \"Unplanned\" | summarize dcount(tracking_id));\nlet down_now = toscalar(iv | where state =~ \"Unavailable\" and is_open and not(stale_open) | summarize dcount(resource_id));\nlet recent = toscalar(es | where class == \"Unplanned\" and impact_start_utc > ago(7d) | summarize dcount(tracking_id));\nlet soon = toscalar(AzMaintenance_Planned({IncludeSynthetic}) | where upcoming and window_start_utc < now() + 14d | summarize dcount(tracking_id));\nlet stale_src = toscalar(AzMaintenance_DataHealth({IncludeSynthetic}) | where section == \"ingest\" and status == \"STALE\" | summarize count());\nlet last_sh = toscalar(AzMaintenance_DataHealth({IncludeSynthetic}) | where section == \"ingest\" and item == \"servicehealth_events\" | summarize max(last_success_utc));\nlet last_age_h = round(todouble(datetime_diff(\"minute\", now(), last_sh)) / 60.0, 0);\nlet att = datatable(order: int)[1, 2, 3, 4, 5]\n| extend status = case(order == 1, iff(open_u > 0, \"bad\", \"good\"),\n                       order == 2, iff(down_now > 0, \"bad\", \"good\"),\n                       order == 3, iff(recent > 0, \"warn\", \"good\"),\n                       order == 4, iff(soon > 0, \"info\", \"good\"),\n                       iff(isnull(last_sh), \"info\", iff(stale_src > 0, \"warn\", \"good\"))),\n         message = case(order == 1, iff(open_u > 0, strcat(open_u, \" Azure incident(s) still open\"), \"No Azure incidents are open right now\"),\n                        order == 2, iff(down_now > 0, strcat(down_now, \" resource(s) unavailable right now\"), \"All tracked resources are available\"),\n                        order == 3, iff(recent > 0, strcat(recent, \" unplanned event(s) in the last 7 days\"), \"No unplanned events in the last 7 days\"),\n                        order == 4, iff(soon > 0, strcat(soon, \" planned maintenance notice(s) in the next 14 days\"), \"No planned maintenance in the next 14 days\"),\n                        iff(isnull(last_sh), \"Waiting for the first data collection\",\n                            iff(stale_src > 0, strcat(\"Data may be out of date: last update \", last_age_h, \" hour(s) ago\"), \"Data is up to date\"))),\n         detail = case(order == 1, iff(open_u > 0, \"Click to see the longest events (Timeline tab)\", \"Nothing to do\"),\n                       order == 2, iff(down_now > 0, \"Click to see which resources (Resources tab)\", \"Nothing to do\"),\n                       order == 3, iff(recent > 0, \"Click to see the details (Timeline tab)\", \"Nothing to do\"),\n                       order == 4, iff(soon > 0, \"Click to see dates and services (Planned maintenance tab)\", \"Nothing to do\"),\n                       iff(isnull(last_sh), \"Data usually appears within about 90 minutes of deployment\", iff(stale_src > 0, \"Figures may be missing recent events. If this lasts, ask the ledger owner to check the collector\", \"Nothing to do\"))),\n         go = case(order == 1, \"timeline\", order == 2, \"resources\", order == 3, \"timeline\", order == 4, \"planned\", \"overview\");\natt\n| summarize bad = countif(status == \"bad\"), warn = countif(status == \"warn\")\n| project metric = case(bad > 0, \"Action needed\", warn > 0, \"Worth a look\", \"All clear\"),\n          value = todouble(bad + warn),\n          subtitle = case(bad > 0, \"Something is unavailable or still open right now. See the checklist below.\",\n                          warn > 0, \"No outright problems, but some points need a look. See the checklist below.\",\n                          \"Nothing needs your attention right now.\"),\n          status = case(bad > 0, \"bad\", warn > 0, \"warn\", \"good\"),\n          go = \"timeline\"\n",
        "size": 3,
        "title": "Overall status",
-       "noDataMessage": "No status information yet. See the Data health tab.",
+       "noDataMessage": "No status information yet. Data usually appears within about 90 minutes of deployment.",
        "noDataMessageStyle": 4,
        "timeContext": {
         "durationMs": 94608000000
@@ -449,10 +433,10 @@
       "type": 3,
       "content": {
        "version": "KqlItem/1.0",
-       "query": "let es = AzMaintenance_EventServices({IncludeSynthetic})\n    | where impact_start_utc between ({TimeRange:start} .. {TimeRange:end})\n    | where '*' in ({Subscriptions}) or subscription_id in ({Subscriptions})\n    | where '*' in ({Category}) or category in ({Category})\n    | where '*' in ({Service}) or service in ({Service})\n    | where '*' in ({Region}) or region in ({Region});\nlet iv = AzMaintenance_ResourceIntervals({IncludeSynthetic})\n    | where '*' in ({Subscriptions}) or subscription_id in ({Subscriptions})\n    | where '*' in ({Category}) or category in ({Category})\n    | where '*' in ({Service}) or service_name in ({Service})\n    | where end_utc > {TimeRange:start} and start_utc < {TimeRange:end}\n    | where {IncludeUserInitiated} or not(user_initiated);\nlet open_u = toscalar(es | where is_open and class == \"Unplanned\" | summarize dcount(tracking_id));\nlet down_now = toscalar(iv | where state =~ \"Unavailable\" and is_open and not(stale_open) | summarize dcount(resource_id));\nlet recent = toscalar(es | where class == \"Unplanned\" and impact_start_utc > ago(7d) | summarize dcount(tracking_id));\nlet soon = toscalar(AzMaintenance_Planned({IncludeSynthetic}) | where upcoming and window_start_utc < now() + 14d | summarize dcount(tracking_id));\nlet stale_src = toscalar(AzMaintenance_DataHealth({IncludeSynthetic}) | where section == \"ingest\" and status == \"STALE\" | summarize count());\nlet att = datatable(order: int)[1, 2, 3, 4, 5]\n| extend status = case(order == 1, iff(open_u > 0, \"bad\", \"good\"),\n                       order == 2, iff(down_now > 0, \"bad\", \"good\"),\n                       order == 3, iff(recent > 0, \"warn\", \"good\"),\n                       order == 4, iff(soon > 0, \"info\", \"good\"),\n                       iff(stale_src > 0, \"warn\", \"good\")),\n         message = case(order == 1, iff(open_u > 0, strcat(open_u, \" Azure incident(s) still open\"), \"No Azure incidents are open right now\"),\n                        order == 2, iff(down_now > 0, strcat(down_now, \" resource(s) unavailable right now\"), \"All tracked resources are available\"),\n                        order == 3, iff(recent > 0, strcat(recent, \" unplanned event(s) in the last 7 days\"), \"No unplanned events in the last 7 days\"),\n                        order == 4, iff(soon > 0, strcat(soon, \" planned maintenance notice(s) in the next 14 days\"), \"No planned maintenance in the next 14 days\"),\n                        iff(stale_src > 0, strcat(stale_src, \" data source(s) have not reported in 36 hours\"), \"All data sources are reporting\")),\n         detail = case(order == 1, iff(open_u > 0, \"Click to see the longest events (Timeline tab)\", \"Nothing to do\"),\n                       order == 2, iff(down_now > 0, \"Click to see which resources (Resources tab)\", \"Nothing to do\"),\n                       order == 3, iff(recent > 0, \"Click to see the details (Timeline tab)\", \"Nothing to do\"),\n                       order == 4, iff(soon > 0, \"Click to see dates and services (Planned maintenance tab)\", \"Nothing to do\"),\n                       iff(stale_src > 0, \"Numbers may be out of date. Click to open the Data health tab\", \"Numbers are up to date\")),\n         go = case(order == 1, \"timeline\", order == 2, \"resources\", order == 3, \"timeline\", order == 4, \"planned\", \"health\");\natt\n| order by order asc\n| project status, message, detail, go\n",
+       "query": "let es = AzMaintenance_EventServices({IncludeSynthetic})\n    | where impact_start_utc between ({TimeRange:start} .. {TimeRange:end})\n    | where '*' in ({Subscriptions}) or subscription_id in ({Subscriptions})\n    | where '*' in ({Category}) or category in ({Category})\n    | where '*' in ({Service}) or service in ({Service})\n    | where '*' in ({Region}) or region in ({Region});\nlet iv = AzMaintenance_ResourceIntervals({IncludeSynthetic})\n    | where '*' in ({Subscriptions}) or subscription_id in ({Subscriptions})\n    | where '*' in ({Category}) or category in ({Category})\n    | where '*' in ({Service}) or service_name in ({Service})\n    | where end_utc > {TimeRange:start} and start_utc < {TimeRange:end}\n    | where {IncludeUserInitiated} or not(user_initiated);\nlet open_u = toscalar(es | where is_open and class == \"Unplanned\" | summarize dcount(tracking_id));\nlet down_now = toscalar(iv | where state =~ \"Unavailable\" and is_open and not(stale_open) | summarize dcount(resource_id));\nlet recent = toscalar(es | where class == \"Unplanned\" and impact_start_utc > ago(7d) | summarize dcount(tracking_id));\nlet soon = toscalar(AzMaintenance_Planned({IncludeSynthetic}) | where upcoming and window_start_utc < now() + 14d | summarize dcount(tracking_id));\nlet stale_src = toscalar(AzMaintenance_DataHealth({IncludeSynthetic}) | where section == \"ingest\" and status == \"STALE\" | summarize count());\nlet last_sh = toscalar(AzMaintenance_DataHealth({IncludeSynthetic}) | where section == \"ingest\" and item == \"servicehealth_events\" | summarize max(last_success_utc));\nlet last_age_h = round(todouble(datetime_diff(\"minute\", now(), last_sh)) / 60.0, 0);\nlet att = datatable(order: int)[1, 2, 3, 4, 5]\n| extend status = case(order == 1, iff(open_u > 0, \"bad\", \"good\"),\n                       order == 2, iff(down_now > 0, \"bad\", \"good\"),\n                       order == 3, iff(recent > 0, \"warn\", \"good\"),\n                       order == 4, iff(soon > 0, \"info\", \"good\"),\n                       iff(isnull(last_sh), \"info\", iff(stale_src > 0, \"warn\", \"good\"))),\n         message = case(order == 1, iff(open_u > 0, strcat(open_u, \" Azure incident(s) still open\"), \"No Azure incidents are open right now\"),\n                        order == 2, iff(down_now > 0, strcat(down_now, \" resource(s) unavailable right now\"), \"All tracked resources are available\"),\n                        order == 3, iff(recent > 0, strcat(recent, \" unplanned event(s) in the last 7 days\"), \"No unplanned events in the last 7 days\"),\n                        order == 4, iff(soon > 0, strcat(soon, \" planned maintenance notice(s) in the next 14 days\"), \"No planned maintenance in the next 14 days\"),\n                        iff(isnull(last_sh), \"Waiting for the first data collection\",\n                            iff(stale_src > 0, strcat(\"Data may be out of date: last update \", last_age_h, \" hour(s) ago\"), \"Data is up to date\"))),\n         detail = case(order == 1, iff(open_u > 0, \"Click to see the longest events (Timeline tab)\", \"Nothing to do\"),\n                       order == 2, iff(down_now > 0, \"Click to see which resources (Resources tab)\", \"Nothing to do\"),\n                       order == 3, iff(recent > 0, \"Click to see the details (Timeline tab)\", \"Nothing to do\"),\n                       order == 4, iff(soon > 0, \"Click to see dates and services (Planned maintenance tab)\", \"Nothing to do\"),\n                       iff(isnull(last_sh), \"Data usually appears within about 90 minutes of deployment\", iff(stale_src > 0, \"Figures may be missing recent events. If this lasts, ask the ledger owner to check the collector\", \"Nothing to do\"))),\n         go = case(order == 1, \"timeline\", order == 2, \"resources\", order == 3, \"timeline\", order == 4, \"planned\", \"overview\");\natt\n| order by order asc\n| project status, message, detail, go\n",
        "size": 3,
        "title": "✅ What needs your attention right now",
-       "noDataMessage": "No status information yet. See the Data health tab.",
+       "noDataMessage": "No status information yet. Data usually appears within about 90 minutes of deployment.",
        "noDataMessageStyle": 4,
        "timeContext": {
         "durationMs": 94608000000
@@ -541,7 +525,7 @@
        "query": "let win_days = toint(datetime_diff(\"day\", {TimeRange:end}, {TimeRange:start}));\nlet es = AzMaintenance_EventServices({IncludeSynthetic})\n    | where impact_start_utc between ({TimeRange:start} .. {TimeRange:end})\n    | where '*' in ({Subscriptions}) or subscription_id in ({Subscriptions})\n    | where '*' in ({Category}) or category in ({Category})\n    | where '*' in ({Service}) or service in ({Service})\n    | where '*' in ({Region}) or region in ({Region});\nlet avail = AzMaintenance_Availability(win_days, {IncludeUserInitiated}, {IncludeSynthetic})\n    | where '*' in ({Category}) or category in ({Category})\n    | where '*' in ({Service}) or service_name in ({Service});\nlet iv = AzMaintenance_ResourceIntervals({IncludeSynthetic})\n    | where '*' in ({Subscriptions}) or subscription_id in ({Subscriptions})\n    | where '*' in ({Category}) or category in ({Category})\n    | where '*' in ({Service}) or service_name in ({Service})\n    | where end_utc > {TimeRange:start} and start_utc < {TimeRange:end}\n    | where {IncludeUserInitiated} or not(user_initiated);\nlet ev = es | summarize exposure_h = max(exposure_h), is_open = max(toint(is_open)) by tracking_id, class;\nlet unplanned = toscalar(ev | where class == \"Unplanned\" | summarize dcount(tracking_id));\nlet planned = toscalar(ev | where class == \"Planned\" | summarize dcount(tracking_id));\nlet exposure = toscalar(ev | where class == \"Unplanned\" | summarize round(sum(exposure_h), 1));\nlet open_n = toscalar(ev | where is_open == 1 and class in (\"Planned\", \"Unplanned\") | summarize dcount(tracking_id));\nlet down_min = toscalar(iv | where state =~ \"Unavailable\" and not(stale_open) | summarize round(coalesce(sum(minutes), 0.0), 1));\nlet av = toscalar(avail | summarize d = sum(downtime_min), r = sum(resources) | project a = iff(r > 0, round((1.0 - d / (r * win_days * 1440.0)) * 100.0, 3), real(null)));\nlet trend_u = toscalar(es | where class == \"Unplanned\" | make-series n = dcount(tracking_id) default = 0 on impact_start_utc from {TimeRange:start} to {TimeRange:end} step 7d | project n);\nlet trend_p = toscalar(es | where class == \"Planned\" | make-series n = dcount(tracking_id) default = 0 on impact_start_utc from {TimeRange:start} to {TimeRange:end} step 7d | project n);\nlet trend_d = toscalar(iv | where state =~ \"Unavailable\" and not(stale_open) | make-series n = sum(minutes) default = 0.0 on start_utc from {TimeRange:start} to {TimeRange:end} step 7d | project n);\nlet trend_x = toscalar(es | where class == \"Unplanned\" | summarize h = max(exposure_h), s = min(impact_start_utc) by tracking_id\n    | make-series n = sum(h) default = 0.0 on s from {TimeRange:start} to {TimeRange:end} step 7d | project n);\ndatatable(order: int)[1, 2, 3, 4, 5, 6]\n| extend metric = case(order == 1, \"Unplanned events\", order == 2, \"Planned maintenance\", order == 3, \"Observed downtime (minutes)\",\n                       order == 4, \"Observed availability (%)\", order == 5, \"Open right now\", \"Event time open (hours)\"),\n         value = case(order == 1, todouble(unplanned), order == 2, todouble(planned), order == 3, todouble(down_min),\n                      order == 4, todouble(av), order == 5, todouble(open_n), todouble(exposure)),\n         subtitle = case(order == 1, \"Azure incidents nobody scheduled\",\n                         order == 2, \"Maintenance Azure announced in advance\",\n                         order == 3, \"Minutes your resources were reported Unavailable\",\n                         order == 4, iff(isnull(av), \"No resource inventory yet\", \"Share of time your resources were up\"),\n                         order == 5, \"Incidents and maintenance not yet resolved\",\n                         \"How long events were open (not downtime)\"),\n         status = case(order == 1, iff(unplanned == 0, \"good\", \"warn\"),\n                       order == 2, \"info\",\n                       order == 3, iff(down_min == 0, \"good\", \"warn\"),\n                       order == 4, iff(isnull(av), \"info\", iff(av >= 99.9, \"good\", iff(av >= 99.0, \"warn\", \"bad\"))),\n                       order == 5, iff(open_n == 0, \"good\", \"warn\"),\n                       \"info\"),\n         trend = case(order == 1, trend_u, order == 2, trend_p, order == 3, trend_d, order == 6, trend_x, dynamic(null)),\n         go = case(order == 1, \"timeline\", order == 2, \"planned\", order == 3, \"resources\", order == 4, \"services\", \"timeline\")\n| project order, metric, value, subtitle, status, trend, go\n| order by order asc\n",
        "size": 3,
        "title": "📊 The numbers (click a tile for the details)",
-       "noDataMessage": "No events in the ledger yet. See the Data health tab.",
+       "noDataMessage": "No events in the ledger yet. Data usually appears within about 90 minutes of deployment.",
        "noDataMessageStyle": 4,
        "timeContext": {
         "durationMs": 94608000000
@@ -936,22 +920,6 @@
          "linkLabel": "📰 Public PIRs",
          "subTarget": "pir",
          "style": "secondary"
-        },
-        {
-         "id": "410ea213-9b85-5753-880c-2c7671a4ee10",
-         "cellValue": "tab",
-         "linkTarget": "parameter",
-         "linkLabel": "🔮 Expected downtime",
-         "subTarget": "planner",
-         "style": "secondary"
-        },
-        {
-         "id": "e9c52690-e528-586c-8647-bedded4fd6e3",
-         "cellValue": "tab",
-         "linkTarget": "parameter",
-         "linkLabel": "❤️ Data health",
-         "subTarget": "health",
-         "style": "secondary"
         }
        ]
       },
@@ -960,7 +928,7 @@
      {
       "type": 1,
       "content": {
-       "json": "**What this page shows**\n\nA one-page summary for a quick review. Everything here can be opened in more detail on the other tabs.\n\n**How to read it**\n\n- **Unplanned events** are Azure incidents nobody scheduled. **Planned maintenance** is work Azure announced in advance.\n- **Observed downtime** is the number of minutes your resources were reported *Unavailable*. It is not the same as how long an event was open (**event time open**).\n- **Observed availability** is the share of time your resources were up.\n- Each event is counted once, even if it affected several services or regions. The small line under a number is its weekly trend.",
+       "json": "**What this page shows**\n\nA one-page summary for a quick review. Everything here can be opened in more detail on the other tabs.\n\n**How to read it**\n\n- **Unplanned events** are Azure incidents nobody scheduled. **Planned maintenance** is work Azure announced in advance.\n- **Observed downtime** is the number of minutes your resources were reported *Unavailable*. It is not the same as how long an event was open (**event time open**).\n- **Observed availability** is the share of time your resources were up.\n- **How events are counted:** Azure gives every incident or maintenance notice one tracking ID, and one notice can list several services or regions. The tiles count each tracking ID once, so a single notice that touched three services is one event here (the Services and Regions tabs show it once per service or region).\n- **The small line under a number** is the weekly trend: the same figure for each week of the selected time range, oldest on the left, so you can see whether it is rising or falling.",
        "style": "info"
       },
       "name": "ov-desc"
@@ -985,7 +953,7 @@
      {
       "type": 1,
       "content": {
-       "json": "**What this page shows**\n\nHow things changed month by month, so you can spot busy periods and trends, plus the longest events.\n\n**How to read it**\n\n- The **first chart** counts events per month, orange for unplanned and blue for planned.\n- The **second chart** shows the minutes your resources were actually unavailable each month.\n- The **calendars** show each week as a row and each day as a square: the darker the square, the more events started that day. Orange calendar = unplanned, blue = planned.\n- The two charts measure different things: a month can have many events and little or no downtime for your resources.\n- The **table** lists the longest events. The bar shows how long the event was open (exposure), which is not downtime.",
+       "json": "**What this page shows**\n\nHow things changed month by month, so you can spot busy periods and trends, plus the longest events.\n\n**How to read it**\n\n- The **first chart** counts events per month, orange for unplanned and blue for planned.\n- The **second chart** adds up the time that Azure Resource Health reported your resources as *Unavailable*, month by month. It is counted per resource: if 10 resources were each unavailable for 5 minutes, the chart shows 50. That is why it can be larger than the time an incident lasted. The Resources tab lists which resources.\n- The **calendars** show each week as a row and each day as a square: the darker the square, the more events started that day. Orange calendar = unplanned, blue = planned.\n- The two charts measure different things: a month can have many events and little or no downtime for your resources.\n- The **table** lists the longest events. The bar shows how long the event was open (exposure), which is not downtime.",
        "style": "info"
       },
       "name": "tl-desc"
@@ -1038,7 +1006,7 @@
        "version": "KqlItem/1.0",
        "query": "let iv = AzMaintenance_ResourceIntervals({IncludeSynthetic})\n    | where '*' in ({Subscriptions}) or subscription_id in ({Subscriptions})\n    | where '*' in ({Category}) or category in ({Category})\n    | where '*' in ({Service}) or service_name in ({Service})\n    | where end_utc > {TimeRange:start} and start_utc < {TimeRange:end}\n    | where {IncludeUserInitiated} or not(user_initiated);\niv\n| where state =~ \"Unavailable\" and not(stale_open)\n| summarize downtime_min = round(sum(minutes), 1) by month = startofmonth(start_utc), class\n| order by month asc\n",
        "size": 1,
-       "title": "⏱️ Minutes your resources were unavailable, per month",
+       "title": "⏱️ Unavailable time per month (minutes, added up across all affected resources)",
        "noDataMessage": "🎉 No Resource Health downtime recorded in the selected range.",
        "noDataMessageStyle": 4,
        "timeContext": {
@@ -1348,7 +1316,7 @@
      {
       "type": 1,
       "content": {
-       "json": "**What this page shows**\n\nEach Azure service you use, grouped by type, with how often it had problems and how available it was.\n\n**How to read it**\n\n- **IaaS** = infrastructure you manage (virtual machines, disks). **PaaS** = managed services (App Service, containers). The other groups are Network, Data, Identity and AI.\n- **Events** = number of incidents and maintenance notices. **Typical / long event** = how long events lasted: half were shorter than *typical*, 9 in 10 were shorter than *long*.\n- **Downtime** = minutes your resources of that service were unavailable. **Availability** is coloured green (99.9% or better), yellow (99% or better) or red.\n- **SLA not set** means no SLA percentage has been entered for that service yet. SLA values are never guessed; they come from `reference/service_catalog.csv` with a source.\n- The **hexagon map** shows each service as a cell, grouped by type: the redder the cell, the more events it had. In the scorecard, the small line is the weekly trend. **Click a row** to see that service's events underneath.",
+       "json": "**What this page shows**\n\nEach Azure service you use, grouped by type, with how often it had problems and how available it was.\n\n**How to read it**\n\n- **IaaS** = infrastructure you manage (virtual machines, disks). **PaaS** = managed services (App Service, containers). The other groups are Network, Data, Identity and AI.\n- **Events** = number of incidents and maintenance notices. **Typical / long event** = how long events lasted: half were shorter than *typical*, 9 in 10 were shorter than *long*.\n- **Downtime** = minutes your resources of that service were unavailable, added up across all of them. **Availability** is the share of time those resources were up, coloured green (99.9% or better), yellow (99% or better) or red. It is based on the resources found in the latest inventory; a resource that has been deleted no longer counts, and an unavailable period that stays open for more than 3 days with no recovery signal is ignored.\n- The **hexagon map** shows each service as a cell, grouped by type: the redder the cell, the more events it had. In the scorecard, the small line is the weekly trend. **Click a row** to see that service's events underneath.",
        "style": "info"
       },
       "name": "sv-desc"
@@ -1457,7 +1425,7 @@
       "type": 3,
       "content": {
        "version": "KqlItem/1.0",
-       "query": "let win_days = toint(datetime_diff(\"day\", {TimeRange:end}, {TimeRange:start}));\nlet es = AzMaintenance_EventServices({IncludeSynthetic})\n    | where impact_start_utc between ({TimeRange:start} .. {TimeRange:end})\n    | where '*' in ({Subscriptions}) or subscription_id in ({Subscriptions})\n    | where '*' in ({Category}) or category in ({Category})\n    | where '*' in ({Service}) or service in ({Service})\n    | where '*' in ({Region}) or region in ({Region});\nlet avail = AzMaintenance_Availability(win_days, {IncludeUserInitiated}, {IncludeSynthetic})\n    | where '*' in ({Category}) or category in ({Category})\n    | where '*' in ({Service}) or service_name in ({Service});\nlet trend_by_service = es | where class in (\"Planned\", \"Unplanned\")\n    | make-series trend = dcount(tracking_id) default = 0 on impact_start_utc from {TimeRange:start} to {TimeRange:end} step 7d by service;\nlet per_event = es | where class in (\"Planned\", \"Unplanned\") | summarize exposure_h = max(exposure_h), class = take_any(class) by tracking_id, service, category;\nper_event\n| summarize events = dcount(tracking_id), unplanned = dcountif(tracking_id, class == \"Unplanned\"), planned = dcountif(tracking_id, class == \"Planned\"),\n            exposure_p50_h = round(percentile(exposure_h, 50), 1), exposure_p90_h = round(percentile(exposure_h, 90), 1) by service, category\n| join kind=leftouter (trend_by_service | project service, trend) on service\n| project-away service1\n| join kind=fullouter (avail | project service = service_name, category, resources, downtime_min, availability_pct, sla_percent, sla_status, approximate) on service\n| project category = coalesce(category, category1), service = coalesce(service, service1), trend, events = coalesce(events, 0), unplanned = coalesce(unplanned, 0),\n          planned = coalesce(planned, 0), exposure_p50_h, exposure_p90_h, resources, downtime_min, availability_pct, sla_percent, sla_status, approximate\n| order by category asc, events desc\n",
+       "query": "let win_days = toint(datetime_diff(\"day\", {TimeRange:end}, {TimeRange:start}));\nlet es = AzMaintenance_EventServices({IncludeSynthetic})\n    | where impact_start_utc between ({TimeRange:start} .. {TimeRange:end})\n    | where '*' in ({Subscriptions}) or subscription_id in ({Subscriptions})\n    | where '*' in ({Category}) or category in ({Category})\n    | where '*' in ({Service}) or service in ({Service})\n    | where '*' in ({Region}) or region in ({Region});\nlet avail = AzMaintenance_Availability(win_days, {IncludeUserInitiated}, {IncludeSynthetic})\n    | where '*' in ({Category}) or category in ({Category})\n    | where '*' in ({Service}) or service_name in ({Service});\nlet trend_by_service = es | where class in (\"Planned\", \"Unplanned\")\n    | make-series trend = dcount(tracking_id) default = 0 on impact_start_utc from {TimeRange:start} to {TimeRange:end} step 7d by service;\nlet per_event = es | where class in (\"Planned\", \"Unplanned\") | summarize exposure_h = max(exposure_h), class = take_any(class) by tracking_id, service, category;\nper_event\n| summarize events = dcount(tracking_id), unplanned = dcountif(tracking_id, class == \"Unplanned\"), planned = dcountif(tracking_id, class == \"Planned\"),\n            exposure_p50_h = round(percentile(exposure_h, 50), 1), exposure_p90_h = round(percentile(exposure_h, 90), 1) by service, category\n| join kind=leftouter (trend_by_service | project service, trend) on service\n| project-away service1\n| join kind=fullouter (avail | project service = service_name, category, resources, downtime_min, availability_pct) on service\n| project category = coalesce(category, category1), service = coalesce(service, service1), trend, events = coalesce(events, 0), unplanned = coalesce(unplanned, 0),\n          planned = coalesce(planned, 0), exposure_p50_h, exposure_p90_h, resources, downtime_min, availability_pct\n| order by category asc, events desc\n",
        "size": 3,
        "title": "🧩 Service scorecard",
        "noDataMessage": "No service data for the current filters.",
@@ -1594,33 +1562,6 @@
             }
            ]
           }
-         },
-         {
-          "columnMatch": "sla_status",
-          "formatter": 18,
-          "formatOptions": {
-           "thresholdsOptions": "icons",
-           "thresholdsGrid": [
-            {
-             "operator": "==",
-             "thresholdValue": "Within SLA",
-             "representation": "success",
-             "text": "{0}{1}"
-            },
-            {
-             "operator": "==",
-             "thresholdValue": "Below SLA",
-             "representation": "critical",
-             "text": "{0}{1}"
-            },
-            {
-             "operator": "Default",
-             "thresholdValue": null,
-             "representation": "Disable",
-             "text": "{0}{1}"
-            }
-           ]
-          }
          }
         ],
         "filter": true,
@@ -1664,18 +1605,6 @@
          {
           "columnId": "availability_pct",
           "label": "Availability (%)"
-         },
-         {
-          "columnId": "sla_percent",
-          "label": "SLA (%)"
-         },
-         {
-          "columnId": "sla_status",
-          "label": "SLA check"
-         },
-         {
-          "columnId": "approximate",
-          "label": "Approximate"
          },
          {
           "columnId": "trend",
@@ -1860,7 +1789,7 @@
       "content": {
        "version": "KqlItem/1.0",
        "query": "let es = AzMaintenance_EventServices({IncludeSynthetic})\n    | where impact_start_utc between ({TimeRange:start} .. {TimeRange:end})\n    | where '*' in ({Subscriptions}) or subscription_id in ({Subscriptions})\n    | where '*' in ({Category}) or category in ({Category})\n    | where '*' in ({Service}) or service in ({Service})\n    | where '*' in ({Region}) or region in ({Region});\nlet per_event = es | where class in (\"Planned\", \"Unplanned\") | summarize exposure_h = max(exposure_h), class = take_any(class) by tracking_id, region;\nper_event\n| summarize events = dcount(tracking_id), unplanned = dcountif(tracking_id, class == \"Unplanned\"), planned = dcountif(tracking_id, class == \"Planned\"),\n            exposure_p50_h = round(percentile(exposure_h, 50), 1), exposure_p90_h = round(percentile(exposure_h, 90), 1) by region\n| order by events desc\n",
-       "size": 1,
+       "size": 2,
        "title": "🗺️ Events by region",
        "noDataMessage": "No regional data for the current filters.",
        "noDataMessageStyle": 4,
@@ -1888,8 +1817,7 @@
         }
        }
       },
-      "name": "rg-map",
-      "customWidth": "50"
+      "name": "rg-map"
      },
      {
       "type": 3,
@@ -1930,8 +1858,7 @@
         ]
        }
       },
-      "name": "rg-bar",
-      "customWidth": "50"
+      "name": "rg-bar"
      },
      {
       "type": 3,
@@ -2221,7 +2148,7 @@
      {
       "type": 1,
       "content": {
-       "json": "**What this page shows**\n\nA closer look at individual resources: which ones were unavailable and when.\n\n**How to read it**\n\n- The **chart** lists the resources with the most unavailable minutes.\n- The **table** lists every period a resource was *Unavailable* or *Degraded*, with start, end, length, whether it was planned or unplanned, and whether it is still ongoing.\n- Periods you caused yourself (for example stopping a VM) are hidden unless you switch on *Include user-initiated downtime* at the top.\n- A period that has stayed open for more than 3 days with no recovery signal is marked **Stale** and is not counted (this is usually a resource that was deleted or scaled in).",
+       "json": "**What this page shows**\n\nA closer look at individual resources: which ones were unavailable and when.\n\n**How to read it**\n\n- The **chart** lists the resources with the most unavailable minutes.\n- The **table** lists every period a resource was *Unavailable* or *Degraded*, with start, end, length, whether it was planned or unplanned, and whether it is still ongoing.\n- Periods you caused yourself (for example stopping a VM) are hidden unless you switch on *Include user-initiated downtime* at the top.\n- **Caused by** tells who triggered it: *Azure platform* (Azure did, for example a host fault or an update) or *You* (you or your automation did). **Type** is *Planned* only when Azure's own data says so: a VM annotation, or a planned-maintenance notice for the same service and subscription that overlaps the period. Otherwise it is *Unplanned*, even when Azure caused it. **Why this type** shows which of those applied.\n- A period that has stayed open for more than 3 days with no recovery signal is marked **Stale** and is not counted (this is usually a resource that was deleted or scaled in).",
        "style": "info"
       },
       "name": "rs-desc"
@@ -2265,7 +2192,7 @@
       "type": 3,
       "content": {
        "version": "KqlItem/1.0",
-       "query": "let iv = AzMaintenance_ResourceIntervals({IncludeSynthetic})\n    | where '*' in ({Subscriptions}) or subscription_id in ({Subscriptions})\n    | where '*' in ({Category}) or category in ({Category})\n    | where '*' in ({Service}) or service_name in ({Service})\n    | where end_utc > {TimeRange:start} and start_utc < {TimeRange:end}\n    | where {IncludeUserInitiated} or not(user_initiated);\niv\n| extend status = case(stale_open, \"Stale (not counted)\", is_open, \"Ongoing\", \"Recovered\"),\n         resource = tostring(split(resource_id, \"/\")[-1])\n| project status, resource, service_name, state, class, start_utc, end_utc = iff(is_open, datetime(null), end_utc), minutes, cause, classification_basis\n| order by start_utc desc\n| take 500\n",
+       "query": "let iv = AzMaintenance_ResourceIntervals({IncludeSynthetic})\n    | where '*' in ({Subscriptions}) or subscription_id in ({Subscriptions})\n    | where '*' in ({Category}) or category in ({Category})\n    | where '*' in ({Service}) or service_name in ({Service})\n    | where end_utc > {TimeRange:start} and start_utc < {TimeRange:end}\n    | where {IncludeUserInitiated} or not(user_initiated);\niv\n| extend status = case(stale_open, \"Stale (not counted)\", is_open, \"Ongoing\", \"Recovered\"),\n         resource = tostring(split(resource_id, \"/\")[-1]),\n         cause = case(cause =~ \"PlatformInitiated\", \"Azure platform\",\n                      cause =~ \"UserInitiated\", \"You (user-initiated)\",\n                      \"Not stated by Azure\"),\n         classification_basis = case(classification_basis == \"vm_annotation\", \"Azure's VM annotation says so\",\n                                     classification_basis == \"overlaps_planned_event\", strcat(\"Overlaps planned maintenance notice \", planned_tracking_id),\n                                     \"No planned maintenance found for this period\")\n| project status, resource, service_name, state, class, start_utc, end_utc = iff(is_open, datetime(null), end_utc), minutes, cause, classification_basis\n| order by start_utc desc\n| take 500\n",
        "size": 3,
        "title": "🧾 Downtime periods",
        "noDataMessage": "No downtime periods in the selected range.",
@@ -2431,7 +2358,7 @@
          },
          {
           "columnId": "cause",
-          "label": "Cause"
+          "label": "Caused by"
          },
          {
           "columnId": "classification_basis",
@@ -3180,880 +3107,12 @@
    "content": {
     "version": "NotebookGroup/1.0",
     "groupType": "editable",
-    "title": "Expected-downtime planner",
-    "items": [
-     {
-      "type": 1,
-      "content": {
-       "json": "**What this page shows**\n\nA guide to how much downtime to plan for, based on what has actually happened in your own history. It is evidence, not a forecast or a promise.\n\n**How to read it**\n\n- Pick a **service** and **region**. The tiles show a *typical year* (P50) and a *bad year* (P90) in hours of downtime.\n- The icon on the tile is the **confidence**: green = high, blue = medium, amber = low or insufficient history. Few past events means low confidence.\n- The charts compare categories: your estate on the left, the **Azure-wide PIR baseline** on the right (not about your estate, shown for context when your own history is thin).\n- **SLA allowance** is how much downtime the SLA permits per year, shown only when an SLA has been entered.\n- **Composite SLA**: type the SLAs of the parts of your solution. *Serial* means every part must be up (availability goes down). *Redundant* means any one part is enough (availability goes up).",
-       "style": "info"
-      },
-      "name": "pn-desc"
-     },
-     {
-      "type": 9,
-      "content": {
-       "version": "KqlParameterItem/1.0",
-       "crossComponentResources": [
-        "__WORKSPACE_ID__"
-       ],
-       "parameters": [
-        {
-         "id": "e5db2c53-9966-55c2-ac29-ce32ce0549b7",
-         "version": "KqlParameterItem/1.0",
-         "name": "PlannerService",
-         "label": "Service",
-         "type": 2,
-         "isRequired": true,
-         "query": "let rows = union\n    (AzMaintenance_EventServices({IncludeSynthetic}) | summarize by service),\n    (AzMaintenance_Catalog({IncludeSynthetic}) | summarize by service = service_name)\n    | summarize by service\n    | project value = service, label = service;\nlet n = toscalar(rows | count);\nrows\n| union (print value = \"(no data yet)\", label = \"(no data yet)\" | where n == 0)\n| order by label asc\n",
-         "queryType": 0,
-         "resourceType": "microsoft.operationalinsights/workspaces",
-         "crossComponentResources": [
-          "__WORKSPACE_ID__"
-         ],
-         "typeSettings": {
-          "additionalResourceOptions": [],
-          "showDefault": false
-         },
-         "timeContext": {
-          "durationMs": 94608000000
-         },
-         "value": "Virtual Machines",
-         "isGlobal": false
-        },
-        {
-         "id": "ddd38272-1292-5be2-b554-843f25d5f681",
-         "version": "KqlParameterItem/1.0",
-         "name": "PlannerRegion",
-         "label": "Region",
-         "type": 2,
-         "isRequired": true,
-         "query": "let rows = AzMaintenance_EventServices({IncludeSynthetic})\n    | summarize by region\n    | project value = region, label = region;\nlet n = toscalar(rows | count);\nrows\n| union (print value = \"(no data yet)\", label = \"(no data yet)\" | where n == 0)\n| order by label asc\n",
-         "queryType": 0,
-         "resourceType": "microsoft.operationalinsights/workspaces",
-         "crossComponentResources": [
-          "__WORKSPACE_ID__"
-         ],
-         "typeSettings": {
-          "additionalResourceOptions": [],
-          "showDefault": false
-         },
-         "timeContext": {
-          "durationMs": 94608000000
-         },
-         "isGlobal": false
-        },
-        {
-         "id": "fa742c1e-cd2a-5708-aaf7-8139d51a6a54",
-         "version": "KqlParameterItem/1.0",
-         "name": "PlannerHorizon",
-         "label": "Horizon (years)",
-         "type": 2,
-         "isRequired": true,
-         "typeSettings": {
-          "additionalResourceOptions": [],
-          "showDefault": false
-         },
-         "jsonData": "[{\"value\": \"1\", \"label\": \"1\", \"selected\": true}, {\"value\": \"3\", \"label\": \"3\", \"selected\": false}, {\"value\": \"5\", \"label\": \"5\", \"selected\": false}]",
-         "value": "1",
-         "timeContext": {
-          "durationMs": 94608000000
-         }
-        },
-        {
-         "id": "99832aa7-b56b-5bf4-83b8-e3ecc84a5405",
-         "version": "KqlParameterItem/1.0",
-         "name": "CompositeSlas",
-         "label": "Component SLAs % (comma separated)",
-         "type": 1,
-         "isRequired": true,
-         "value": "99.95,99.99",
-         "timeContext": {
-          "durationMs": 94608000000
-         }
-        },
-        {
-         "id": "7a5ec241-75e4-5286-8a06-6b523907470a",
-         "version": "KqlParameterItem/1.0",
-         "name": "CompositeMode",
-         "label": "Composition",
-         "type": 2,
-         "isRequired": true,
-         "typeSettings": {
-          "additionalResourceOptions": [],
-          "showDefault": false
-         },
-         "jsonData": "[{\"value\": \"serial\", \"label\": \"Serial (all must be up)\", \"selected\": true}, {\"value\": \"redundant\", \"label\": \"Redundant (any one is enough)\", \"selected\": false}]",
-         "value": "serial",
-         "timeContext": {
-          "durationMs": 94608000000
-         }
-        }
-       ],
-       "style": "pills",
-       "queryType": 0,
-       "resourceType": "microsoft.operationalinsights/workspaces"
-      },
-      "name": "planner-params"
-     },
-     {
-      "type": 3,
-      "content": {
-       "version": "KqlItem/1.0",
-       "query": "let fc = AzMaintenance_Forecast({IncludeSynthetic});\nlet cat = AzMaintenance_Catalog({IncludeSynthetic}) | summarize category = take_any(category) by service_name;\nlet svc = '{PlannerService}';\nlet reg = '{PlannerRegion}';\nlet svc_cat = toscalar(cat | where service_name == svc | project category);\nlet rank = (level: string) { case(level == \"service_region\", 1, level == \"service\", 2, 3) };\nlet customer = fc\n    | where baseline == \"customer\"\n    | where (scope_level == \"service_region\" and scope_key == strcat(svc, \"|\", reg))\n         or (scope_level == \"service\" and scope_key == svc)\n         or (scope_level == \"category\" and scope_key == coalesce(svc_cat, \"\"))\n    | extend r = rank(scope_level)\n    | order by r asc\n    | extend picked = row_number() == 1;\nlet weak = toscalar(customer | where picked | project confidence in (\"insufficient\", \"low\"));\nlet pir = fc\n    | where baseline == \"public_pir\" and (scope_key == coalesce(svc_cat, \"\") or scope_key == \"(all categories)\")\n    | where coalesce(weak, true)\n    | extend picked = false;\nlet rows = union (customer | extend basis = \"Your estate\"), (pir | extend basis = \"Azure-wide PIR baseline, not your estate\")\n    | extend mean_over_horizon_h = round(mean_annual_h * {PlannerHorizon}, 2),\n             note = case(basis startswith \"Azure-wide\", \"Broad-impact incidents only; shown because your history is thin.\",\n                         picked, \"Preferred scope (most specific with data).\", \"Less specific fallback scope.\");\nrows\n| where basis == \"Your estate\" and picked == true\n| take 1\n| mv-expand order = dynamic([1, 2, 3, 4]) to typeof(int)\n| extend metric = case(order == 1, \"Typical year (P50, hours)\", order == 2, \"Bad year (P90, hours)\", order == 3, \"Expected events per year\", \"Based on (past events)\"),\n         value = case(order == 1, p50_annual_h, order == 2, p90_annual_h, order == 3, events_per_year, todouble(n_events)),\n         subtitle = case(order == 1, \"Half of years should be at or below this\",\n                         order == 2, \"9 in 10 years should be at or below this\",\n                         order == 3, strcat(\"Scope: \", scope_key, \"; window \", window_days, \" days\"),\n                         strcat(\"Confidence: \", confidence, \"; durations from \", replace_string(duration_basis, \"_\", \" \"))),\n         status = case(confidence == \"high\", \"good\", confidence == \"medium\", \"info\", \"warn\")\n| project order, metric, value, subtitle, status\n| order by order asc\n",
-       "size": 3,
-       "title": "🎯 Planning range for the chosen service and region",
-       "noDataMessage": "No planning range yet for this service. Ranges are computed daily once events are in the ledger.",
-       "noDataMessageStyle": 4,
-       "timeContext": {
-        "durationMs": 94608000000
-       },
-       "queryType": 0,
-       "resourceType": "microsoft.operationalinsights/workspaces",
-       "crossComponentResources": [
-        "__WORKSPACE_ID__"
-       ],
-       "visualization": "tiles",
-       "tileSettings": {
-        "titleContent": {
-         "columnMatch": "metric",
-         "formatter": 1
-        },
-        "leftContent": {
-         "columnMatch": "value",
-         "formatter": 12,
-         "formatOptions": {
-          "palette": "none"
-         },
-         "numberFormat": {
-          "unit": 17,
-          "options": {
-           "maximumFractionDigits": 3,
-           "useGrouping": true
-          }
-         }
-        },
-        "secondaryContent": {
-         "columnMatch": "subtitle",
-         "formatter": 1
-        },
-        "rightContent": {
-         "columnMatch": "status",
-         "formatter": 18,
-         "formatOptions": {
-          "thresholdsOptions": "icons",
-          "thresholdsGrid": [
-           {
-            "operator": "==",
-            "thresholdValue": "good",
-            "representation": "success",
-            "text": ""
-           },
-           {
-            "operator": "==",
-            "thresholdValue": "warn",
-            "representation": "warning",
-            "text": ""
-           },
-           {
-            "operator": "==",
-            "thresholdValue": "bad",
-            "representation": "critical",
-            "text": ""
-           },
-           {
-            "operator": "Default",
-            "thresholdValue": null,
-            "representation": "info",
-            "text": ""
-           }
-          ]
-         }
-        },
-        "showBorder": true,
-        "size": "auto"
-       }
-      },
-      "name": "pn-tiles"
-     },
-     {
-      "type": 3,
-      "content": {
-       "version": "KqlItem/1.0",
-       "query": "AzMaintenance_Forecast({IncludeSynthetic})\n| where baseline == \"customer\" and scope_level == \"category\"\n| project scope_key, p50_annual_h, p90_annual_h, n_events, confidence\n| order by p90_annual_h desc\n",
-       "size": 1,
-       "title": "🏢 Your estate: typical vs bad year by category (hours)",
-       "noDataMessage": "No planning ranges for your estate yet.",
-       "noDataMessageStyle": 4,
-       "timeContext": {
-        "durationMs": 94608000000
-       },
-       "queryType": 0,
-       "resourceType": "microsoft.operationalinsights/workspaces",
-       "crossComponentResources": [
-        "__WORKSPACE_ID__"
-       ],
-       "visualization": "barchart",
-       "chartSettings": {
-        "xAxis": "scope_key",
-        "yAxis": [
-         "p50_annual_h",
-         "p90_annual_h"
-        ],
-        "showLegend": true,
-        "seriesLabelSettings": [
-         {
-          "seriesName": "p50_annual_h",
-          "label": "Typical year (P50)",
-          "color": "blue"
-         },
-         {
-          "seriesName": "p90_annual_h",
-          "label": "Bad year (P90)",
-          "color": "orange"
-         }
-        ]
-       }
-      },
-      "name": "pn-estate",
-      "customWidth": "50"
-     },
-     {
-      "type": 3,
-      "content": {
-       "version": "KqlItem/1.0",
-       "query": "AzMaintenance_Forecast({IncludeSynthetic})\n| where baseline == \"public_pir\" and scope_key != \"(all categories)\"\n| project scope_key, p50_annual_h, p90_annual_h, n_events, confidence\n| order by p90_annual_h desc\n",
-       "size": 1,
-       "title": "🌐 Azure-wide (public PIRs): typical vs bad year by category (hours)",
-       "noDataMessage": "No PIR baseline yet.",
-       "noDataMessageStyle": 4,
-       "timeContext": {
-        "durationMs": 94608000000
-       },
-       "queryType": 0,
-       "resourceType": "microsoft.operationalinsights/workspaces",
-       "crossComponentResources": [
-        "__WORKSPACE_ID__"
-       ],
-       "visualization": "barchart",
-       "chartSettings": {
-        "xAxis": "scope_key",
-        "yAxis": [
-         "p50_annual_h",
-         "p90_annual_h"
-        ],
-        "showLegend": true,
-        "seriesLabelSettings": [
-         {
-          "seriesName": "p50_annual_h",
-          "label": "Typical year (P50)",
-          "color": "blue"
-         },
-         {
-          "seriesName": "p90_annual_h",
-          "label": "Bad year (P90)",
-          "color": "orange"
-         }
-        ]
-       }
-      },
-      "name": "pn-pir",
-      "customWidth": "50"
-     },
-     {
-      "type": 3,
-      "content": {
-       "version": "KqlItem/1.0",
-       "query": "let fc = AzMaintenance_Forecast({IncludeSynthetic});\nlet cat = AzMaintenance_Catalog({IncludeSynthetic}) | summarize category = take_any(category) by service_name;\nlet svc = '{PlannerService}';\nlet reg = '{PlannerRegion}';\nlet svc_cat = toscalar(cat | where service_name == svc | project category);\nlet rank = (level: string) { case(level == \"service_region\", 1, level == \"service\", 2, 3) };\nlet customer = fc\n    | where baseline == \"customer\"\n    | where (scope_level == \"service_region\" and scope_key == strcat(svc, \"|\", reg))\n         or (scope_level == \"service\" and scope_key == svc)\n         or (scope_level == \"category\" and scope_key == coalesce(svc_cat, \"\"))\n    | extend r = rank(scope_level)\n    | order by r asc\n    | extend picked = row_number() == 1;\nlet weak = toscalar(customer | where picked | project confidence in (\"insufficient\", \"low\"));\nlet pir = fc\n    | where baseline == \"public_pir\" and (scope_key == coalesce(svc_cat, \"\") or scope_key == \"(all categories)\")\n    | where coalesce(weak, true)\n    | extend picked = false;\nlet rows = union (customer | extend basis = \"Your estate\"), (pir | extend basis = \"Azure-wide PIR baseline, not your estate\")\n    | extend mean_over_horizon_h = round(mean_annual_h * {PlannerHorizon}, 2),\n             note = case(basis startswith \"Azure-wide\", \"Broad-impact incidents only; shown because your history is thin.\",\n                         picked, \"Preferred scope (most specific with data).\", \"Less specific fallback scope.\");\nrows\n| project basis, scope_level, scope_key, n_events, window_days, confidence, events_per_year, p50_annual_h, p90_annual_h, mean_over_horizon_h, duration_basis, note\n",
-       "size": 3,
-       "title": "📋 Planning range details",
-       "noDataMessage": "No planning ranges yet. They are computed daily once events are in the ledger.",
-       "noDataMessageStyle": 4,
-       "timeContext": {
-        "durationMs": 94608000000
-       },
-       "queryType": 0,
-       "resourceType": "microsoft.operationalinsights/workspaces",
-       "crossComponentResources": [
-        "__WORKSPACE_ID__"
-       ],
-       "visualization": "table",
-       "gridSettings": {
-        "formatters": [
-         {
-          "columnMatch": "confidence",
-          "formatter": 18,
-          "formatOptions": {
-           "thresholdsOptions": "icons",
-           "thresholdsGrid": [
-            {
-             "operator": "==",
-             "thresholdValue": "high",
-             "representation": "success",
-             "text": "{0}{1}"
-            },
-            {
-             "operator": "==",
-             "thresholdValue": "medium",
-             "representation": "info",
-             "text": "{0}{1}"
-            },
-            {
-             "operator": "Default",
-             "thresholdValue": null,
-             "representation": "warning",
-             "text": "{0}{1}"
-            }
-           ]
-          }
-         },
-         {
-          "columnMatch": "p50_annual_h",
-          "formatter": 4,
-          "formatOptions": {
-           "min": 0,
-           "palette": "blue"
-          },
-          "numberFormat": {
-           "unit": 17,
-           "options": {
-            "style": "decimal",
-            "maximumFractionDigits": 1,
-            "useGrouping": true
-           }
-          }
-         },
-         {
-          "columnMatch": "p90_annual_h",
-          "formatter": 4,
-          "formatOptions": {
-           "min": 0,
-           "palette": "orange"
-          },
-          "numberFormat": {
-           "unit": 17,
-           "options": {
-            "style": "decimal",
-            "maximumFractionDigits": 1,
-            "useGrouping": true
-           }
-          }
-         },
-         {
-          "columnMatch": "events_per_year",
-          "formatter": 2,
-          "numberFormat": {
-           "unit": 17,
-           "options": {
-            "style": "decimal",
-            "maximumFractionDigits": 2,
-            "useGrouping": true
-           }
-          }
-         },
-         {
-          "columnMatch": "mean_over_horizon_h",
-          "formatter": 2,
-          "numberFormat": {
-           "unit": 17,
-           "options": {
-            "style": "decimal",
-            "maximumFractionDigits": 1,
-            "useGrouping": true
-           }
-          }
-         }
-        ],
-        "filter": true,
-        "labelSettings": [
-         {
-          "columnId": "basis",
-          "label": "Based on"
-         },
-         {
-          "columnId": "scope_level",
-          "label": "Scope"
-         },
-         {
-          "columnId": "scope_key",
-          "label": "Scope key"
-         },
-         {
-          "columnId": "n_events",
-          "label": "Past events (n)"
-         },
-         {
-          "columnId": "window_days",
-          "label": "Window (days)"
-         },
-         {
-          "columnId": "confidence",
-          "label": "Confidence"
-         },
-         {
-          "columnId": "events_per_year",
-          "label": "Events per year"
-         },
-         {
-          "columnId": "p50_annual_h",
-          "label": "Typical year (h)"
-         },
-         {
-          "columnId": "p90_annual_h",
-          "label": "Bad year (h)"
-         },
-         {
-          "columnId": "mean_over_horizon_h",
-          "label": "Average over horizon (h)"
-         },
-         {
-          "columnId": "duration_basis",
-          "label": "Duration from"
-         },
-         {
-          "columnId": "note",
-          "label": "Note"
-         }
-        ]
-       },
-       "showExportToExcel": true
-      },
-      "name": "pn-forecast"
-     },
-     {
-      "type": 3,
-      "content": {
-       "version": "KqlItem/1.0",
-       "query": "AzMaintenance_Catalog({IncludeSynthetic})\n| where service_name == '{PlannerService}'\n| summarize sla_percent = take_any(sla_percent), sla_source_url = take_any(sla_source_url), sla_verified_on = take_any(sla_verified_on), category = take_any(category) by service_name\n| extend allowance_h_per_year = iff(isnotnull(sla_percent), round((1.0 - sla_percent / 100.0) * 8760.0, 3), real(null)),\n         allowance_min_per_year = iff(isnotnull(sla_percent), round((1.0 - sla_percent / 100.0) * 8760.0 * 60.0, 1), real(null)),\n         status = iff(isnull(sla_percent), \"SLA not set\", \"SLA from catalog\")\n",
-       "size": 3,
-       "title": "📜 SLA allowance (service catalog)",
-       "noDataMessage": "Service not in the catalog.",
-       "noDataMessageStyle": 4,
-       "timeContext": {
-        "durationMs": 94608000000
-       },
-       "queryType": 0,
-       "resourceType": "microsoft.operationalinsights/workspaces",
-       "crossComponentResources": [
-        "__WORKSPACE_ID__"
-       ],
-       "visualization": "table",
-       "gridSettings": {
-        "formatters": [
-         {
-          "columnMatch": "sla_percent",
-          "formatter": 2,
-          "numberFormat": {
-           "unit": 17,
-           "options": {
-            "style": "decimal",
-            "maximumFractionDigits": 3,
-            "useGrouping": true
-           }
-          }
-         },
-         {
-          "columnMatch": "allowance_h_per_year",
-          "formatter": 2,
-          "numberFormat": {
-           "unit": 17,
-           "options": {
-            "style": "decimal",
-            "maximumFractionDigits": 2,
-            "useGrouping": true
-           }
-          }
-         },
-         {
-          "columnMatch": "allowance_min_per_year",
-          "formatter": 2,
-          "numberFormat": {
-           "unit": 17,
-           "options": {
-            "style": "decimal",
-            "maximumFractionDigits": 1,
-            "useGrouping": true
-           }
-          }
-         },
-         {
-          "columnMatch": "status",
-          "formatter": 18,
-          "formatOptions": {
-           "thresholdsOptions": "icons",
-           "thresholdsGrid": [
-            {
-             "operator": "==",
-             "thresholdValue": "SLA from catalog",
-             "representation": "success",
-             "text": "{0}{1}"
-            },
-            {
-             "operator": "Default",
-             "thresholdValue": null,
-             "representation": "Disable",
-             "text": "{0}{1}"
-            }
-           ]
-          }
-         }
-        ],
-        "filter": false,
-        "labelSettings": [
-         {
-          "columnId": "service_name",
-          "label": "Service"
-         },
-         {
-          "columnId": "category",
-          "label": "Type"
-         },
-         {
-          "columnId": "sla_percent",
-          "label": "SLA (%)"
-         },
-         {
-          "columnId": "allowance_h_per_year",
-          "label": "Allowed downtime (h/year)"
-         },
-         {
-          "columnId": "allowance_min_per_year",
-          "label": "Allowed downtime (min/year)"
-         },
-         {
-          "columnId": "sla_source_url",
-          "label": "Source"
-         },
-         {
-          "columnId": "sla_verified_on",
-          "label": "Verified on"
-         },
-         {
-          "columnId": "status",
-          "label": "Status"
-         }
-        ]
-       },
-       "showExportToExcel": true
-      },
-      "name": "pn-sla"
-     },
-     {
-      "type": 3,
-      "content": {
-       "version": "KqlItem/1.0",
-       "query": "AzMaintenance_CompositeSla(todynamic('[{CompositeSlas}]'), '{CompositeMode}')\n| mv-expand order = dynamic([1, 2, 3]) to typeof(int)\n| extend metric = case(order == 1, \"Combined availability (%)\", order == 2, \"Allowed downtime (hours / year)\", \"Allowed downtime (minutes / year)\"),\n         value = case(order == 1, round(availability_pct, 5), order == 2, round(allowance_h_per_year, 3), round(allowance_min_per_year, 1)),\n         subtitle = case(order == 1, iff('{CompositeMode}' == \"serial\", \"Every component must be up\", \"Any one component is enough\"), \"Based on a 365-day year\"),\n         status = \"info\"\n| project order, metric, value, subtitle, status\n| order by order asc\n",
-       "size": 3,
-       "title": "🧮 Composite SLA calculator",
-       "noDataMessage": "Enter component SLAs, e.g. 99.95,99.99.",
-       "noDataMessageStyle": 4,
-       "timeContext": {
-        "durationMs": 94608000000
-       },
-       "queryType": 0,
-       "resourceType": "microsoft.operationalinsights/workspaces",
-       "crossComponentResources": [
-        "__WORKSPACE_ID__"
-       ],
-       "visualization": "tiles",
-       "tileSettings": {
-        "titleContent": {
-         "columnMatch": "metric",
-         "formatter": 1
-        },
-        "leftContent": {
-         "columnMatch": "value",
-         "formatter": 12,
-         "formatOptions": {
-          "palette": "none"
-         },
-         "numberFormat": {
-          "unit": 17,
-          "options": {
-           "maximumFractionDigits": 3,
-           "useGrouping": true
-          }
-         }
-        },
-        "secondaryContent": {
-         "columnMatch": "subtitle",
-         "formatter": 1
-        },
-        "rightContent": {
-         "columnMatch": "status",
-         "formatter": 18,
-         "formatOptions": {
-          "thresholdsOptions": "icons",
-          "thresholdsGrid": [
-           {
-            "operator": "==",
-            "thresholdValue": "good",
-            "representation": "success",
-            "text": ""
-           },
-           {
-            "operator": "==",
-            "thresholdValue": "warn",
-            "representation": "warning",
-            "text": ""
-           },
-           {
-            "operator": "==",
-            "thresholdValue": "bad",
-            "representation": "critical",
-            "text": ""
-           },
-           {
-            "operator": "Default",
-            "thresholdValue": null,
-            "representation": "info",
-            "text": ""
-           }
-          ]
-         }
-        },
-        "showBorder": true,
-        "size": "auto"
-       }
-      },
-      "name": "pn-composite"
-     }
-    ],
-    "expandable": false
-   },
-   "name": "page-planner",
-   "conditionalVisibility": {
-    "parameterName": "tab",
-    "comparison": "isEqualTo",
-    "value": "planner"
-   }
-  },
-  {
-   "type": 12,
-   "content": {
-    "version": "NotebookGroup/1.0",
-    "groupType": "editable",
-    "title": "Data health",
-    "items": [
-     {
-      "type": 1,
-      "content": {
-       "json": "**What this page shows**\n\nA check that the ledger itself is working and how far back its data goes. Look here first if the numbers on other pages look wrong or empty.\n\n**How to read it**\n\n- **ingest** rows show when each data source last updated. A red cross (STALE) means no successful update in the last 36 hours.\n- **coverage** rows show the earliest data held for each source, so you know how much history the numbers are based on.\n- **quality** shows problems reading data, for example public reports whose incident window could not be read.\n- **subscriptions** compares the subscriptions that have data with the subscriptions configured.",
-       "style": "info"
-      },
-      "name": "dh-desc"
-     },
-     {
-      "type": 3,
-      "content": {
-       "version": "KqlItem/1.0",
-       "query": "let h = AzMaintenance_DataHealth({IncludeSynthetic});\nlet ingest = h | where section == \"ingest\";\nlet ok_n = toscalar(ingest | where status == \"OK\" | summarize count());\nlet stale_n = toscalar(ingest | where status == \"STALE\" | summarize count());\nlet last_ok = toscalar(ingest | summarize max(last_success_utc));\nlet subs = toscalar(h | where section == \"subscriptions\" | project value);\nlet subs_status = toscalar(h | where section == \"subscriptions\" | project status);\ndatatable(order: int)[1, 2, 3, 4]\n| extend metric = case(order == 1, \"Sources reporting\", order == 2, \"Stale sources\", order == 3, \"Last successful update (hours ago)\", \"Subscriptions covered\"),\n         value = case(order == 1, todouble(ok_n), order == 2, todouble(stale_n),\n                      order == 3, round(todouble(datetime_diff(\"minute\", now(), last_ok)) / 60.0, 1), todouble(subs)),\n         subtitle = case(order == 1, \"Updated within the last 36 hours\", order == 2, \"No success in 36 hours: numbers may be out of date\",\n                         order == 3, \"Most recent successful collection\", \"Subscriptions with data vs configured\"),\n         status = case(order == 1, iff(ok_n > 0, \"good\", \"bad\"), order == 2, iff(stale_n == 0, \"good\", \"bad\"),\n                       order == 3, iff(isnull(last_ok), \"bad\", iff(datetime_diff(\"hour\", now(), last_ok) <= 36, \"good\", \"bad\")),\n                       iff(subs_status == \"OK\", \"good\", \"warn\"))\n| project order, metric, value, subtitle, status\n| order by order asc\n",
-       "size": 3,
-       "title": "📊 Is the ledger up to date?",
-       "noDataMessage": "No ingest runs recorded yet.",
-       "noDataMessageStyle": 4,
-       "timeContext": {
-        "durationMs": 94608000000
-       },
-       "queryType": 0,
-       "resourceType": "microsoft.operationalinsights/workspaces",
-       "crossComponentResources": [
-        "__WORKSPACE_ID__"
-       ],
-       "visualization": "tiles",
-       "tileSettings": {
-        "titleContent": {
-         "columnMatch": "metric",
-         "formatter": 1
-        },
-        "leftContent": {
-         "columnMatch": "value",
-         "formatter": 12,
-         "formatOptions": {
-          "palette": "none"
-         },
-         "numberFormat": {
-          "unit": 17,
-          "options": {
-           "maximumFractionDigits": 3,
-           "useGrouping": true
-          }
-         }
-        },
-        "secondaryContent": {
-         "columnMatch": "subtitle",
-         "formatter": 1
-        },
-        "rightContent": {
-         "columnMatch": "status",
-         "formatter": 18,
-         "formatOptions": {
-          "thresholdsOptions": "icons",
-          "thresholdsGrid": [
-           {
-            "operator": "==",
-            "thresholdValue": "good",
-            "representation": "success",
-            "text": ""
-           },
-           {
-            "operator": "==",
-            "thresholdValue": "warn",
-            "representation": "warning",
-            "text": ""
-           },
-           {
-            "operator": "==",
-            "thresholdValue": "bad",
-            "representation": "critical",
-            "text": ""
-           },
-           {
-            "operator": "Default",
-            "thresholdValue": null,
-            "representation": "info",
-            "text": ""
-           }
-          ]
-         }
-        },
-        "showBorder": true,
-        "size": "auto"
-       }
-      },
-      "name": "dh-tiles"
-     },
-     {
-      "type": 3,
-      "content": {
-       "version": "KqlItem/1.0",
-       "query": "AzMaintenance_DataHealth({IncludeSynthetic})\n| extend hours_since_success = iff(isnotnull(last_success_utc), round(todouble(datetime_diff(\"minute\", now(), last_success_utc)) / 60.0, 1), real(null)),\n         rows_last_7d = iff(section == \"ingest\", value, long(null))\n| project status, section, item, hours_since_success, rows_last_7d, detail\n| order by section asc, item asc\n",
-       "size": 3,
-       "title": "🩺 Data sources and quality",
-       "noDataMessage": "No ingest runs recorded yet.",
-       "noDataMessageStyle": 4,
-       "timeContext": {
-        "durationMs": 94608000000
-       },
-       "queryType": 0,
-       "resourceType": "microsoft.operationalinsights/workspaces",
-       "crossComponentResources": [
-        "__WORKSPACE_ID__"
-       ],
-       "visualization": "table",
-       "gridSettings": {
-        "formatters": [
-         {
-          "columnMatch": "status",
-          "formatter": 18,
-          "formatOptions": {
-           "thresholdsOptions": "icons",
-           "thresholdsGrid": [
-            {
-             "operator": "==",
-             "thresholdValue": "OK",
-             "representation": "success",
-             "text": "{0}{1}"
-            },
-            {
-             "operator": "==",
-             "thresholdValue": "STALE",
-             "representation": "critical",
-             "text": "{0}{1}"
-            },
-            {
-             "operator": "==",
-             "thresholdValue": "WARN",
-             "representation": "warning",
-             "text": "{0}{1}"
-            },
-            {
-             "operator": "Default",
-             "thresholdValue": null,
-             "representation": "info",
-             "text": "{0}{1}"
-            }
-           ]
-          }
-         },
-         {
-          "columnMatch": "hours_since_success",
-          "formatter": 2,
-          "numberFormat": {
-           "unit": 17,
-           "options": {
-            "style": "decimal",
-            "maximumFractionDigits": 1,
-            "useGrouping": true
-           }
-          }
-         },
-         {
-          "columnMatch": "rows_last_7d",
-          "formatter": 2,
-          "numberFormat": {
-           "unit": 17,
-           "options": {
-            "style": "decimal",
-            "maximumFractionDigits": 0,
-            "useGrouping": true
-           }
-          }
-         }
-        ],
-        "filter": false,
-        "labelSettings": [
-         {
-          "columnId": "status",
-          "label": "Status"
-         },
-         {
-          "columnId": "section",
-          "label": "Area"
-         },
-         {
-          "columnId": "item",
-          "label": "Item"
-         },
-         {
-          "columnId": "hours_since_success",
-          "label": "Hours since last success"
-         },
-         {
-          "columnId": "rows_last_7d",
-          "label": "Rows added (7 days)"
-         },
-         {
-          "columnId": "detail",
-          "label": "Detail"
-         }
-        ]
-       },
-       "showExportToExcel": true
-      },
-      "name": "dh-main"
-     }
-    ],
-    "expandable": false
-   },
-   "name": "page-health",
-   "conditionalVisibility": {
-    "parameterName": "tab",
-    "comparison": "isEqualTo",
-    "value": "health"
-   }
-  },
-  {
-   "type": 12,
-   "content": {
-    "version": "NotebookGroup/1.0",
-    "groupType": "editable",
     "title": "About, method and caveats",
     "items": [
      {
       "type": 1,
       "content": {
-       "json": "### About this workbook\n**Azure Maintenance Ledger** gives a customer one place to see the planned and unplanned maintenance of their Azure IaaS and PaaS services, and the downtime to expect, from a durable history. Azure itself only keeps Service Health and Resource Health data for a limited time (90 days to 1 year); the ledger keeps it for 730 days so trends can be reviewed after Azure has aged the data out.\n\n**Purpose**\n- Keep a durable record of Service Health events, Resource Health downtime and public Azure post-incident reviews (PIRs).\n- Separate **planned** from **unplanned** events, **IaaS** from **PaaS** services, and **exposure** (the event window) from **downtime** (minutes a resource was Unavailable).\n- Report observed availability against the SLA (where an SLA has been supplied) and an evidence-based expected-downtime planning range, always with sample size, window and confidence.\n\nFigures are evidence from history. They are not a forecast, a guarantee or a billing-grade availability measure."
+       "json": "### About this workbook\n**Azure Maintenance Ledger** gives a customer one place to see the planned and unplanned maintenance of their Azure IaaS and PaaS services from a durable history. Azure itself only keeps Service Health and Resource Health data for a limited time (90 days to 1 year); the ledger keeps it for 730 days so trends can be reviewed after Azure has aged the data out.\n\n**Purpose**\n- Keep a durable record of Service Health events, Resource Health downtime and public Azure post-incident reviews (PIRs).\n- Separate **planned** from **unplanned** events, **IaaS** from **PaaS** services, and **exposure** (the event window) from **downtime** (minutes a resource was Unavailable).\n- Report observed availability from Resource Health and the resource inventory.\n\nFigures are evidence from history. They are not a forecast, a guarantee, an SLA assessment or a billing-grade availability measure."
       },
       "name": "mt-about"
      },
@@ -4067,14 +3126,14 @@
      {
       "type": 1,
       "content": {
-       "json": "### Method\n1. **Intervals.** Resource Health: per resourceId, order events by time; open an interval when currentHealthStatus becomes Unavailable (type Downtime) from a non-Unavailable state; close it on Available. Ignore duplicate Active/Updated rows and Unknown states. Open intervals end at now() and are flagged open. Merge overlapping intervals per resource before summing. Exclude cause = UserInitiated.\n2. **Classification.** Service Health: ServiceIssue/Incident -> unplanned; PlannedMaintenance/Maintenance -> planned. Resource Health interval: VM annotation category if present; else planned if it overlaps a PlannedMaintenance window for the same subscription, service and region; else unplanned. Always store classification_basis (vm_annotation | overlaps_planned_event | default).\n3. **Event counting.** One event per TrackingId in totals (dcount). Expand services and regions only for per-service and per-region views, and never sum those rows into a total.\n4. **Observed availability** = 1 - sum(merged downtime minutes) / (resource_count x window minutes), with resource_count from the latest AzInventoryCounts_CL. Mark as approximate when resources were created or deleted in the window.\n5. **SLA allowance** = (1 - sla) x window minutes, only where sla_percent is set; otherwise show \"SLA not set\".\n6. **Planning range** (analytics/forecast.py, run daily). Scope fallback: service+region, then service, then category. Window W = trailing 365 days (minimum 90). n = distinct unplanned events; lambda = n / (W/365). Durations = Resource Health impact minutes per event where available, else Service Health exposure minutes; label which. Simulate 10,000 years: N ~ Poisson(lambda), sum N durations drawn with replacement; report mean, P50 and P90 annual hours. Confidence (heuristic, configurable in config/forecast.yaml): insufficient if n < 3 or W < 90 d; low if n is 3-5 or W < 365 d; medium if n is 6-11; high if n >= 12 and W >= 365 d. For insufficient and low, also show the public-PIR baseline, labelled \"Azure-wide, not your estate\". Never print a single number without n, window and confidence.\n7. **Planned maintenance:** report notices per year, scheduled window, notice lead time (publication to window start), and realised downtime from Resource Health overlap (or \"not measured\").\n8. **Composite SLA:** serial = product of availabilities; redundant = 1 - product of (1 - availability). Python (analytics/sla.py) and KQL must both pass the SLA test vectors in AGENTS.md A2.\n9. **PIR windows:** parse the first \"Between/From <time> ... <date>\" sentence: two HH:MM UTC times and one or two dates (\"30 September 2026\" and \"September 30, 2026\"); if there is one date and end < start, roll the end to the next day; reject windows longer than 14 days; set parse_status ok or unparsed; reference/pir_overrides.csv can supply a window (parse_status manual)."
+       "json": "### Method\n1. **Intervals.** Resource Health: per resourceId, order events by time; open an interval when currentHealthStatus becomes Unavailable (type Downtime) from a non-Unavailable state; close it on Available. Ignore duplicate Active/Updated rows and Unknown states. Open intervals end at now() and are flagged open. Merge overlapping intervals per resource before summing. Exclude cause = UserInitiated.\n2. **Classification.** Service Health: ServiceIssue/Incident -> unplanned; PlannedMaintenance/Maintenance -> planned. Resource Health interval: VM annotation category if present; else planned if it overlaps a PlannedMaintenance window for the same subscription, service and region; else unplanned. Always store classification_basis (vm_annotation | overlaps_planned_event | default).\n3. **Event counting.** One event per TrackingId in totals (dcount). Expand services and regions only for per-service and per-region views, and never sum those rows into a total.\n4. **Observed availability** = 1 - sum(merged downtime minutes) / (resource_count x window minutes), with resource_count from the latest AzInventoryCounts_CL. It is an approximation when resources were created or deleted in the window. It is not compared with an SLA.\n5. **Planned maintenance:** report notices per year, scheduled window, notice lead time (publication to window start), and realised downtime from Resource Health overlap (or \"not measured\").\n6. **PIR windows:** parse the first \"Between/From <time> ... <date>\" sentence: two HH:MM UTC times and one or two dates (\"30 September 2026\" and \"September 30, 2026\"); if there is one date and end < start, roll the end to the next day; reject windows longer than 14 days; set parse_status ok or unparsed; reference/pir_overrides.csv can supply a window (parse_status manual)."
       },
       "name": "mt-method"
      },
      {
       "type": 1,
       "content": {
-       "json": "### Caveats\n- Azure keeps Service Health 90 days to 1 year and Resource Health 30 days; the ledger starts when collection starts (see Data health coverage).\n- Resource Health records transitions to or from Unhealthy and states lasting more than 15 minutes; Unknown states and very short blips are not recorded.\n- Planned/unplanned classification of a Resource Health interval uses the VM annotation, else overlap with a planned event for the same subscription and service (region is not available on Resource Health rows).\n- Observed availability depends on the resource counts of the latest inventory snapshot and is marked approximate when counts changed.\n- Public PIRs are fetched from an undocumented endpoint and cover broad-impact incidents only.\n- Planning ranges are evidence from history, not a forecast or an SLA."
+       "json": "### Caveats\n- Azure keeps Service Health 90 days to 1 year and Resource Health 30 days; the ledger starts when collection starts, so history before that is limited to what Azure still held.\n- Resource Health records transitions to or from Unhealthy and states lasting more than 15 minutes; Unknown states and very short blips are not recorded.\n- Planned/unplanned classification of a Resource Health interval uses the VM annotation, else overlap with a planned event for the same subscription and service (region is not available on Resource Health rows).\n- Observed availability depends on the resource counts of the latest inventory snapshot, so it is an approximation when resources were created or deleted in the period.\n- Public PIRs are fetched from an undocumented endpoint and cover broad-impact incidents only."
       },
       "name": "mt-caveats"
      }

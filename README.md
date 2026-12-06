@@ -1,10 +1,10 @@
 # Azure Maintenance Ledger
 
-A low-cost utility, deployed in the customer's own tenant, that keeps a **durable ledger** of Azure Service Health events, Resource Health downtime and public Azure PIRs, separates **planned from unplanned** and **exposure (event window) from downtime (resource unavailable)**, and reports **observed availability against SLA** plus an **evidence-based expected-downtime range** (P50/P90 per year, always with sample size, window and confidence).
+A low-cost utility, deployed in the customer's own tenant, that keeps a **durable ledger** of Azure Service Health events, Resource Health downtime and public Azure PIRs, separates **planned from unplanned** and **exposure (event window) from downtime (resource unavailable)**, and reports **observed availability** from Resource Health and the resource inventory.
 
 Azure itself only keeps 90 days to 1 year. The ledger keeps 730 days by default. Front end: an Azure Workbook plus a quarterly static HTML/XLSX report.
 
-> Planning ranges are evidence from history, not a forecast or a guarantee. Read [docs/method.md](docs/method.md) and the caveats below before quoting numbers.
+> Figures are evidence from history, not a forecast, an SLA assessment or a guarantee. Read [docs/method.md](docs/method.md) and the caveats below before quoting numbers.
 
 ## One-click deployment
 
@@ -23,7 +23,7 @@ Click the button, sign in, pick the subscription and a region, review the parame
 | Activity Log export | ServiceHealth + ResourceHealth to the new workspace (diagnostic setting `aml-export`) |
 | Stale-ingest alert | optional email via `alertEmail` |
 
-The collector job runs hourly at :15 UTC. Its first runs load the service catalog, public PIRs, the Service Health history (365 days through REST), the Resource Health history (89 days), the resource inventory and VM annotations; a step that fails (for example a role still propagating) is retried at the next run. Afterwards each task runs when due (Service Health on every hourly run, so open incidents show within the hour; inventory daily; VM annotations every 5 h; PIRs monthly; planning ranges daily). **Expect data in the Workbook within about 90 minutes of the deployment finishing**; the *Data health* tab shows progress. The planning ranges appear about an hour after the history is loaded.
+The collector job runs hourly at :15 UTC. Its first runs load the service catalog, public PIRs, the Service Health history (365 days through REST), the Resource Health history (89 days), the resource inventory and VM annotations; a step that fails (for example a role still propagating) is retried at the next run. Afterwards each task runs when due (Service Health on every hourly run, so open incidents show within the hour; inventory daily; VM annotations every 5 h; PIRs monthly; planning ranges daily). **Expect data in the Workbook within about 90 minutes of the deployment finishing**; until then the Executive summary says it is waiting for the first data collection.
 
 Requirements: **Owner** on the subscription (or Contributor plus User Access Administrator), because the template creates role assignments, and the `Microsoft.App`, `Microsoft.Insights` and `Microsoft.OperationalInsights` resource providers registered (they are on by default in most subscriptions).
 
@@ -71,8 +71,7 @@ Flow: sources -> collectors -> Log Analytics -> KQL functions -> Workbook, repor
 | Unplanned | Service Health `ServiceIssue`, plus Resource Health downtime not explained by a planned event |
 | Planned | Service Health `PlannedMaintenance`, or a VM annotation with category Planned |
 | Exposure | the event window (impact start to mitigation); **not** downtime |
-| Downtime | minutes a resource was Unavailable per Resource Health (user-initiated excluded) |
-| Expected downtime | observed history + a P50/P90 planning range with n, window and confidence |
+| Downtime | minutes a resource was Unavailable per Resource Health (user-initiated excluded), added up across resources |
 
 ## Deploy from the command line (sandbox or customer tenant)
 
@@ -100,7 +99,7 @@ The Workbook is deployed by `deploy.ps1` (Azure portal -> Monitor -> Workbooks -
 1. Add `{ "id": "<guid>", "name": "<label>" }` to [config/subscriptions.json](config/subscriptions.json).
 2. `.\scripts\enable-export.ps1 -WorkspaceResourceId <id>` (checks existing diagnostic settings first; skips at the 5-setting limit).
 3. `.\scripts\grant-reader.ps1 -PrincipalId <collector job identity> -Apply` (asks for confirmation).
-4. `.\scripts\backfill.ps1` to load its history. The Data health page shows "subscriptions covered vs configured".
+4. `.\scripts\backfill.ps1` to load its history.
 
 ### Reports and checks
 
@@ -117,12 +116,12 @@ Runbook: [docs/runbook.md](docs/runbook.md). Cost: [docs/cost.md](docs/cost.md).
 
 ## Caveats
 
-- History starts when collection starts (plus whatever REST/ARG/Activity Log still hold). See the Data health page for coverage dates.
+- History starts when collection starts (plus whatever REST/ARG/Activity Log still hold).
 - Resource Health does not record transitions to Unknown or short blips, and is not a billing-grade availability measure.
 - Resource Health intervals that stay open for more than 3 days are treated as stale (usually deleted resources) and excluded; see D-07 in the decisions file.
 - Planned/unplanned classification of Resource Health intervals cannot use region (not present on those rows); VM annotations take precedence.
 - Public PIRs come from an undocumented endpoint and cover broad-impact incidents only; they are labelled Azure-wide.
-- SLA percentages are blank until you supply them with a source URL and verification date.
+- The Workbook does not compare availability with an SLA or show an expected-downtime range. The daily forecast job still runs and fills `AzMaintenanceForecast_CL`, but nothing displays it.
 - The collector runs in a Container Apps Job because policy in governed subscriptions often disables public access on storage accounts, which Azure Functions needs (see D-17 and D-21 in the decisions file). The same collectors run from your machine with `python -m collector.backfill`.
 
 ## Uninstall

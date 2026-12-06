@@ -1,7 +1,15 @@
 // AzMaintenance_DataHealth
-// purpose: ingest freshness, coverage and data-quality indicators for the Data health tab and the stale-ingest check.
+// purpose: ingest freshness, coverage and data-quality indicators for the report and the Overview "data up to date" line.
+//          Freshness is judged against how often each source is meant to run (see `expected`), not one limit for all: the public PIRs
+//          run monthly and the history backfills run once, so a 36-hour limit would flag them STALE when nothing is wrong.
 // inputs: includeSynthetic:bool=false
 // outputs: section (ingest|coverage|quality|subscriptions), item, last_success_utc, status, value (long), detail
+let expected = datatable(source: string, max_age_h: real)[
+    "servicehealth_events", 6.0,   // every hourly run
+    "inventory", 36.0,             // daily
+    "vm_annotations", 12.0,        // every 5 h
+    "public_pirs", 1000.0          // monthly (from day 2): about 41 days
+];
 let runs = AzMaintenanceIngestHealth_CL
     | where includeSynthetic or is_synthetic != true
     | where not(source startswith "state:")
@@ -10,8 +18,10 @@ let ingest = runs
     | where source != "config"
     | summarize last_run = max(finished_utc), last_success_utc = maxif(finished_utc, status in ("success", "partial")),
                 rows_7d = sumif(rows_written, finished_utc > ago(7d)), last_run_row = arg_max(finished_utc, status) by source
+    | join kind=leftouter expected on source
+    | extend max_age_h = coalesce(max_age_h, 0.0)
     | project section = "ingest", item = source, last_success_utc,
-              status = iff(isnull(last_success_utc) or last_success_utc < ago(36h), "STALE", "OK"),
+              status = iff(isnull(last_success_utc) or (max_age_h > 0.0 and last_success_utc < ago(1h * max_age_h)), "STALE", "OK"),
               value = rows_7d, detail = strcat("last run status: ", status);
 let coverage = union
     (AzSvcHealthEvents_CL | where includeSynthetic or is_synthetic != true | summarize start = min(impact_start_utc), n = dcount(tracking_id)

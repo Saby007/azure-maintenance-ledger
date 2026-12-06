@@ -34,7 +34,7 @@ SUMMARY_QUERIES = {
     "planned_history": "06_planned_history",
     "pir_category": "07_pir_by_category",
 }
-SHEETS = ["Events", "EventServices", "Planned", "ResourceIntervals", "Availability", "PirBaseline", "Forecast", "DataHealth"]
+SHEETS = ["Events", "EventServices", "Planned", "ResourceIntervals", "Availability", "PirBaseline", "DataHealth"]
 
 CAVEATS = [
     "Event window (exposure) and downtime (minutes a resource was Unavailable per Resource Health) are different measures and are never added together.",
@@ -42,7 +42,7 @@ CAVEATS = [
     "Events are counted once per tracking ID. Per-service and per-region rows overlap and must not be summed to a total.",
     "User-initiated and VM-initiated unavailability is excluded from downtime. Intervals open for more than 3 days with no closing event are excluded (stale).",
     "Observed availability uses the latest resource inventory as denominator and is marked approximate when counts changed in the window.",
-    "Planning ranges are evidence from history (sample size, window and confidence shown), not a forecast or a guarantee.",
+    "Figures are evidence from history, not a forecast or a guarantee.",
     "Public PIRs are Azure-wide, broad-impact incidents only, not this estate.",
 ]
 
@@ -167,9 +167,6 @@ def render_html(data: dict[str, Any], days: int, now: dt.datetime | None = None)
     health = data["sheets"]["DataHealth"]
     stale = [h for h in health if h.get("status") in ("STALE", "WARN")]
     caveats = "".join(f"<li>{html.escape(c)}</li>" for c in CAVEATS)
-    forecast = [r for r in data["sheets"]["Forecast"] if r.get("baseline") == "customer"]
-    pir_forecast = [r for r in data["sheets"]["Forecast"] if r.get("baseline") == "public_pir"]
-    fc_cols = ["scope_level", "scope_key", "n_events", "window_days", "confidence", "events_per_year", "p50_annual_h", "p90_annual_h", "duration_basis"]
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Azure Maintenance Ledger - report</title>
 <style>{CSS}</style></head><body><main>
 <h1>Azure Maintenance Ledger</h1>
@@ -185,11 +182,7 @@ def render_html(data: dict[str, Any], days: int, now: dt.datetime | None = None)
 <h2>Regions</h2>{table(s["regions"], "No regional data.", 40)}
 <h2>Planned maintenance</h2><p>Scheduled windows, not downtime.</p>
 {table(s["planned_upcoming"], "No upcoming planned maintenance.", 20)}{table(s["planned_history"], "No planned maintenance in the window.", 30)}
-<h2 class="pagebreak">Expected downtime (planning ranges)</h2>
-<p>Evidence from history: P50/P90 hours per year, with sample size (n), window and confidence. Not a forecast or guarantee.</p>
-{table(forecast, "No planning ranges yet.", 50, fc_cols)}
-<h3>Azure-wide PIR baseline (not your estate)</h3>{table(pir_forecast, "No PIR baseline.", 20, fc_cols)}
-<h2>Public PIR benchmark (Azure-wide)</h2>{table(s["pir_category"], "No public PIRs loaded.")}
+<h2 class="pagebreak">Public PIR benchmark (Azure-wide)</h2>{table(s["pir_category"], "No public PIRs loaded.")}
 <h2>Data health</h2>{table(health, "No ingest runs recorded.", 40)}
 </main></body></html>"""
 

@@ -1,9 +1,16 @@
 // purpose: Resource Health downtime intervals per resource (drill-down). User-initiated hidden unless IncludeUserInitiated.
+//          cause and classification_basis are rewritten in plain language for display (the function keeps the raw values).
 // outputs: status (Ongoing|Recovered|Stale), resource, service_name, state, class, start_utc, end_utc, minutes, cause, classification_basis
 //#include _prelude
 iv
 | extend status = case(stale_open, "Stale (not counted)", is_open, "Ongoing", "Recovered"),
-         resource = tostring(split(resource_id, "/")[-1])
+         resource = tostring(split(resource_id, "/")[-1]),
+         cause = case(cause =~ "PlatformInitiated", "Azure platform",
+                      cause =~ "UserInitiated", "You (user-initiated)",
+                      "Not stated by Azure"),
+         classification_basis = case(classification_basis == "vm_annotation", "Azure's VM annotation says so",
+                                     classification_basis == "overlaps_planned_event", strcat("Overlaps planned maintenance notice ", planned_tracking_id),
+                                     "No planned maintenance found for this period")
 | project status, resource, service_name, state, class, start_utc, end_utc = iff(is_open, datetime(null), end_utc), minutes, cause, classification_basis
 | order by start_utc desc
 | take 500

@@ -331,7 +331,7 @@ def build() -> dict:
     pages: list[tuple[str, str]] = [
         ("overview", "🏠 Executive summary"), ("timeline", "📈 Timeline"), ("services", "🧩 Services"), ("regions", "🌍 Regions"),
         ("resources", "🖥️ Resources"), ("planned", "🛠️ Planned maintenance"), ("pir", "📰 Public PIR benchmark"),
-        ("planner", "🔮 Expected downtime"), ("health", "❤️ Data health"), ("method", "ℹ️ About, method and caveats"),
+        ("method", "ℹ️ About, method and caveats"),
     ]
     items: list[dict] = [
         text("header", "# 🛰️ Azure Maintenance Ledger\n"
@@ -345,14 +345,14 @@ def build() -> dict:
     # ------------------------------------------------------------ Overview
     items.append(group("page-overview", "Executive summary", [
         text("ov-title", "How your Azure services are doing in the selected time range. **Click any tile or checklist row to jump to the tab with the details.**"),
-        kpi_tiles("ov-verdict", "Overall status", "01_verdict", "No status information yet. See the Data health tab.", **go_tab()),
+        kpi_tiles("ov-verdict", "Overall status", "01_verdict", "No status information yet. Data usually appears within about 90 minutes of deployment.", **go_tab()),
         grid("ov-attention", "✅ What needs your attention right now", "01_attention",
              [thr("status", STATUS_ICONS, label_text=""), {"columnMatch": "message", "formatter": F_TEXT}, {"columnMatch": "detail", "formatter": F_TEXT},
               hide("go")],
              labels={"status": " ", "message": "Status", "detail": "What to do"}, filterable=False,
-             empty="No status information yet. See the Data health tab.", **go_tab()),
+             empty="No status information yet. Data usually appears within about 90 minutes of deployment.", **go_tab()),
         kpi_tiles("ov-tiles", "📊 The numbers (click a tile for the details)", "01_overview_tiles",
-                  "No events in the ledger yet. See the Data health tab.", trend=True, **go_tab()),
+                  "No events in the ledger yet. Data usually appears within about 90 minutes of deployment.", trend=True, **go_tab()),
         chart("ov-trend", "📅 Events per month", "02_timeline_events", "columnchart", "month", ["events"], group_by="class",
               colors=CLASS_COLORS, empty="No events for the current filters.", width="60"),
         donut("ov-split", "Planned vs unplanned events", "01_overview_split", CLASS_COLORS, "No events for the current filters.", width="40"),
@@ -367,14 +367,14 @@ def build() -> dict:
              filterable=False, empty="✅ No upcoming planned maintenance.", **go_tab()),
         text("ov-go", "### 🔎 Go deeper"),
         nav_toolbar("ov-nav", [("timeline", "📈 Timeline"), ("services", "🧩 Services"), ("regions", "🌍 Regions"), ("resources", "🖥️ Resources"),
-                               ("planned", "🛠️ Planned maintenance"), ("pir", "📰 Public PIRs"), ("planner", "🔮 Expected downtime"),
-                               ("health", "❤️ Data health")]),
+                               ("planned", "🛠️ Planned maintenance"), ("pir", "📰 Public PIRs")]),
         describe("ov-desc",
                  "A one-page summary for a quick review. Everything here can be opened in more detail on the other tabs.",
                  ["**Unplanned events** are Azure incidents nobody scheduled. **Planned maintenance** is work Azure announced in advance.",
                   "**Observed downtime** is the number of minutes your resources were reported *Unavailable*. It is not the same as how long an event was open (**event time open**).",
                   "**Observed availability** is the share of time your resources were up.",
-                  "Each event is counted once, even if it affected several services or regions. The small line under a number is its weekly trend."]),
+                  "**How events are counted:** Azure gives every incident or maintenance notice one tracking ID, and one notice can list several services or regions. The tiles count each tracking ID once, so a single notice that touched three services is one event here (the Services and Regions tabs show it once per service or region).",
+                  "**The small line under a number** is the weekly trend: the same figure for each week of the selected time range, oldest on the left, so you can see whether it is rising or falling."]),
     ], "overview"))
 
     # ------------------------------------------------------------ Timeline
@@ -382,13 +382,13 @@ def build() -> dict:
         describe("tl-desc",
                  "How things changed month by month, so you can spot busy periods and trends, plus the longest events.",
                  ["The **first chart** counts events per month, orange for unplanned and blue for planned.",
-                  "The **second chart** shows the minutes your resources were actually unavailable each month.",
+                  "The **second chart** adds up the time that Azure Resource Health reported your resources as *Unavailable*, month by month. It is counted per resource: if 10 resources were each unavailable for 5 minutes, the chart shows 50. That is why it can be larger than the time an incident lasted. The Resources tab lists which resources.",
                   "The **calendars** show each week as a row and each day as a square: the darker the square, the more events started that day. Orange calendar = unplanned, blue = planned.",
                   "The two charts measure different things: a month can have many events and little or no downtime for your resources.",
                   "The **table** lists the longest events. The bar shows how long the event was open (exposure), which is not downtime."]),
         chart("tl-events", "📅 Events per month", "02_timeline_events", "columnchart", "month", ["events"], group_by="class",
               colors=CLASS_COLORS, empty="No events in the selected range."),
-        chart("tl-downtime", "⏱️ Minutes your resources were unavailable, per month", "02_timeline_downtime", "columnchart", "month", ["downtime_min"],
+        chart("tl-downtime", "⏱️ Unavailable time per month (minutes, added up across all affected resources)", "02_timeline_downtime", "columnchart", "month", ["downtime_min"],
               group_by="class", colors=CLASS_COLORS,
               empty="🎉 No Resource Health downtime recorded in the selected range."),
         text("tl-cal-title", "### 📆 Event calendars (one row per week, one column per day)"),
@@ -412,8 +412,7 @@ def build() -> dict:
                  "Each Azure service you use, grouped by type, with how often it had problems and how available it was.",
                  ["**IaaS** = infrastructure you manage (virtual machines, disks). **PaaS** = managed services (App Service, containers). The other groups are Network, Data, Identity and AI.",
                   "**Events** = number of incidents and maintenance notices. **Typical / long event** = how long events lasted: half were shorter than *typical*, 9 in 10 were shorter than *long*.",
-                  "**Downtime** = minutes your resources of that service were unavailable. **Availability** is coloured green (99.9% or better), yellow (99% or better) or red.",
-                  "**SLA not set** means no SLA percentage has been entered for that service yet. SLA values are never guessed; they come from `reference/service_catalog.csv` with a source.",
+                  "**Downtime** = minutes your resources of that service were unavailable, added up across all of them. **Availability** is the share of time those resources were up, coloured green (99.9% or better), yellow (99% or better) or red. It is based on the resources found in the latest inventory; a resource that has been deleted no longer counts, and an unavailable period that stays open for more than 3 days with no recovery signal is ignored.",
                   "The **hexagon map** shows each service as a cell, grouped by type: the redder the cell, the more events it had. In the scorecard, the small line is the weekly trend. **Click a row** to see that service's events underneath."]),
         chart("sv-downtime", "⏱️ Services with the most unavailable minutes", "03_services_downtime", "barchart", "service_name", ["downtime_min"],
               colors={"downtime_min": "redBright"}, labels={"downtime_min": "Unavailable minutes"},
@@ -424,12 +423,10 @@ def build() -> dict:
         grid("sv-table", "🧩 Service scorecard", "03_services",
              [spark("trend", "blue"), bar("events", "blue", 0), bar("unplanned", "orange", 0), bar("planned", "blue", 0), num("exposure_p50_h"), num("exposure_p90_h"),
               bar("downtime_min", "redBright"),
-              thr("availability_pct", [(">=", "99.9", "green"), (">=", "99", "yellow"), ("Default", None, "redBright")], mode="colors"),
-              thr("sla_status", [("==", "Within SLA", "success"), ("==", "Below SLA", "critical"), ("Default", None, "Disable")])],
+              thr("availability_pct", [(">=", "99.9", "green"), (">=", "99", "yellow"), ("Default", None, "redBright")], mode="colors")],
              labels={"category": "Type", "service": "Service", "events": "Events", "unplanned": "Unplanned", "planned": "Planned",
                      "exposure_p50_h": "Typical event (h)", "exposure_p90_h": "Long event (h)", "resources": "Resources",
-                     "downtime_min": "Downtime (min)", "availability_pct": "Availability (%)", "sla_percent": "SLA (%)",
-                     "sla_status": "SLA check", "approximate": "Approximate", "trend": "Weekly trend"},
+                     "downtime_min": "Downtime (min)", "availability_pct": "Availability (%)", "trend": "Weekly trend"},
              empty="No service data for the current filters.",
              exportFieldName="service", exportParameterName="SelectedService", exportDefaultValue=NONE),
         visible_when(grid("sv-detail", "🔎 Events of the selected service", "03_service_detail",
@@ -449,13 +446,13 @@ def build() -> dict:
                   "One event can affect several regions, so the same event appears on several rows. **Do not add the rows up to get a total**; use the Overview page for totals.",
                   "Use this to see whether problems cluster in the regions you rely on.",
                   "**Click a row in the table** to list the events of that region underneath it."]),
-        query("rg-map", "🗺️ Events by region", "04_regions", "map", "No regional data for the current filters.", size=1, customWidth="50",
+        query("rg-map", "🗺️ Events by region", "04_regions", "map", "No regional data for the current filters.", size=2,
               mapSettings={"locInfo": "AzureLoc", "locInfoColumn": "region", "sizeSettings": "events", "sizeAggregation": "Sum",
                            "legendMetric": "events", "legendAggregation": "Sum", "itemColorSettings": {"nodeColorField": "events",
                            "colorAggregation": "Sum", "type": "heatmap", "heatmapPalette": "greenRed"}}),
         chart("rg-bar", "Top regions by number of events", "04_regions_top", "barchart", "region", ["unplanned", "planned"],
               colors={"unplanned": COLOR_UNPLANNED, "planned": COLOR_PLANNED}, labels={"unplanned": "Unplanned", "planned": "Planned"},
-              empty="No regional data for the current filters.", width="50"),
+              empty="No regional data for the current filters."),
         grid("rg-table", "🌍 All regions", "04_regions",
              [bar("events", "blue", 0), bar("unplanned", "orange", 0), bar("planned", "blue", 0), num("exposure_p50_h"), num("exposure_p90_h")],
              labels={"region": "Region", "events": "Events", "unplanned": "Unplanned", "planned": "Planned",
@@ -478,6 +475,7 @@ def build() -> dict:
                  ["The **chart** lists the resources with the most unavailable minutes.",
                   "The **table** lists every period a resource was *Unavailable* or *Degraded*, with start, end, length, whether it was planned or unplanned, and whether it is still ongoing.",
                   "Periods you caused yourself (for example stopping a VM) are hidden unless you switch on *Include user-initiated downtime* at the top.",
+                  "**Caused by** tells who triggered it: *Azure platform* (Azure did, for example a host fault or an update) or *You* (you or your automation did). **Type** is *Planned* only when Azure's own data says so: a VM annotation, or a planned-maintenance notice for the same service and subscription that overlaps the period. Otherwise it is *Unplanned*, even when Azure caused it. **Why this type** shows which of those applied.",
                   "A period that has stayed open for more than 3 days with no recovery signal is marked **Stale** and is not counted (this is usually a resource that was deleted or scaled in)."]),
         chart("rs-top", "🔥 Resources with the most unavailable minutes", "05_resources_top", "barchart", "resource", ["downtime_min"],
               colors={"downtime_min": "redBright"}, labels={"downtime_min": "Unavailable minutes"},
@@ -487,7 +485,7 @@ def build() -> dict:
               thr("state", [("==", "Unavailable", "redBright"), ("==", "Degraded", "orange"), ("Default", None, "gray")], mode="colors"),
               class_colors("class"), when("start_utc"), when("end_utc"), bar("minutes", "redBright")],
              labels={"status": "Status", "resource": "Resource", "service_name": "Service", "state": "Health state", "class": "Type",
-                     "start_utc": "Started (UTC)", "end_utc": "Ended (UTC)", "minutes": "Minutes", "cause": "Cause",
+                     "start_utc": "Started (UTC)", "end_utc": "Ended (UTC)", "minutes": "Minutes", "cause": "Caused by",
                      "classification_basis": "Why this type"},
              empty="No downtime periods in the selected range."),
     ], "resources"))
@@ -544,88 +542,28 @@ def build() -> dict:
              empty="No public PIRs loaded."),
     ], "pir"))
 
-    # ------------------------------------------------------------ Expected downtime
-    planner_params = param_item("planner-params", [
-        {**p_dropdown_query("PlannerService", "Service", "p_service", multi=False, default="Virtual Machines"), "isGlobal": False},
-        {**p_dropdown_query("PlannerRegion", "Region", "p_region", multi=False), "isGlobal": False},
-        p_static("PlannerHorizon", "Horizon (years)", [("1", "1"), ("3", "3"), ("5", "5")], "1", local=True),
-        p_text("CompositeSlas", "Component SLAs % (comma separated)", "99.95,99.99", local=True),
-        p_static("CompositeMode", "Composition", [("serial", "Serial (all must be up)"), ("redundant", "Redundant (any one is enough)")], "serial", local=True),
-    ])
-    conf_icons = [("==", "high", "success"), ("==", "medium", "info"), ("Default", None, "warning")]
-    range_colors = {"p50_annual_h": "blue", "p90_annual_h": "orange"}
-    range_labels = {"p50_annual_h": "Typical year (P50)", "p90_annual_h": "Bad year (P90)"}
-    items.append(group("page-planner", "Expected-downtime planner", [
-        describe("pn-desc",
-                 "A guide to how much downtime to plan for, based on what has actually happened in your own history. It is evidence, not a forecast or a promise.",
-                 ["Pick a **service** and **region**. The tiles show a *typical year* (P50) and a *bad year* (P90) in hours of downtime.",
-                  "The icon on the tile is the **confidence**: green = high, blue = medium, amber = low or insufficient history. Few past events means low confidence.",
-                  "The charts compare categories: your estate on the left, the **Azure-wide PIR baseline** on the right (not about your estate, shown for context when your own history is thin).",
-                  "**SLA allowance** is how much downtime the SLA permits per year, shown only when an SLA has been entered.",
-                  "**Composite SLA**: type the SLAs of the parts of your solution. *Serial* means every part must be up (availability goes down). *Redundant* means any one part is enough (availability goes up)."]),
-        planner_params,
-        kpi_tiles("pn-tiles", "🎯 Planning range for the chosen service and region", "08_planner_tiles",
-                  "No planning range yet for this service. Ranges are computed daily once events are in the ledger."),
-        chart("pn-estate", "🏢 Your estate: typical vs bad year by category (hours)", "08_planner_by_category", "barchart", "scope_key",
-              ["p50_annual_h", "p90_annual_h"], colors=range_colors, labels=range_labels, empty="No planning ranges for your estate yet.", width="50"),
-        chart("pn-pir", "🌐 Azure-wide (public PIRs): typical vs bad year by category (hours)", "08_planner_pir_category", "barchart", "scope_key",
-              ["p50_annual_h", "p90_annual_h"], colors=range_colors, labels=range_labels, empty="No PIR baseline yet.", width="50"),
-        grid("pn-forecast", "📋 Planning range details", "08_planner_forecast",
-             [thr("confidence", conf_icons), bar("p50_annual_h", "blue"), bar("p90_annual_h", "orange"), num("events_per_year", 2),
-              num("mean_over_horizon_h", 1)],
-             labels={"basis": "Based on", "scope_level": "Scope", "scope_key": "Scope key", "n_events": "Past events (n)", "window_days": "Window (days)",
-                     "confidence": "Confidence", "events_per_year": "Events per year", "p50_annual_h": "Typical year (h)",
-                     "p90_annual_h": "Bad year (h)", "mean_over_horizon_h": "Average over horizon (h)", "duration_basis": "Duration from", "note": "Note"},
-             empty="No planning ranges yet. They are computed daily once events are in the ledger."),
-        grid("pn-sla", "📜 SLA allowance (service catalog)", "08_planner_sla",
-             [num("sla_percent", 3), num("allowance_h_per_year", 2), num("allowance_min_per_year", 1),
-              thr("status", [("==", "SLA from catalog", "success"), ("Default", None, "Disable")])],
-             labels={"service_name": "Service", "category": "Type", "sla_percent": "SLA (%)", "allowance_h_per_year": "Allowed downtime (h/year)",
-                     "allowance_min_per_year": "Allowed downtime (min/year)", "sla_source_url": "Source", "sla_verified_on": "Verified on", "status": "Status"},
-             filterable=False, empty="Service not in the catalog."),
-        kpi_tiles("pn-composite", "🧮 Composite SLA calculator", "08_planner_composite", "Enter component SLAs, e.g. 99.95,99.99."),
-    ], "planner"))
-
-    # ------------------------------------------------------------ Data health
-    items.append(group("page-health", "Data health", [
-        describe("dh-desc",
-                 "A check that the ledger itself is working and how far back its data goes. Look here first if the numbers on other pages look wrong or empty.",
-                 ["**ingest** rows show when each data source last updated. A red cross (STALE) means no successful update in the last 36 hours.",
-                  "**coverage** rows show the earliest data held for each source, so you know how much history the numbers are based on.",
-                  "**quality** shows problems reading data, for example public reports whose incident window could not be read.",
-                  "**subscriptions** compares the subscriptions that have data with the subscriptions configured."]),
-        kpi_tiles("dh-tiles", "📊 Is the ledger up to date?", "09_health_tiles", "No ingest runs recorded yet."),
-        grid("dh-main", "🩺 Data sources and quality", "09_health_main",
-             [thr("status", [("==", "OK", "success"), ("==", "STALE", "critical"), ("==", "WARN", "warning"), ("Default", None, "info")]),
-              num("hours_since_success", 1), num("rows_last_7d", 0, empty="")],
-             labels={"status": "Status", "section": "Area", "item": "Item", "hours_since_success": "Hours since last success",
-                     "rows_last_7d": "Rows added (7 days)", "detail": "Detail"},
-             filterable=False, empty="No ingest runs recorded yet."),
-    ], "health"))
-
     # ------------------------------------------------------------ About
     items.append(group("page-method", "About, method and caveats", [
         text("mt-about", "### About this workbook\n"
-             "**Azure Maintenance Ledger** gives a customer one place to see the planned and unplanned maintenance of their Azure IaaS and PaaS services, "
-             "and the downtime to expect, from a durable history. Azure itself only keeps Service Health and Resource Health data for a limited time "
+             "**Azure Maintenance Ledger** gives a customer one place to see the planned and unplanned maintenance of their Azure IaaS and PaaS services "
+             "from a durable history. Azure itself only keeps Service Health and Resource Health data for a limited time "
              "(90 days to 1 year); the ledger keeps it for 730 days so trends can be reviewed after Azure has aged the data out.\n\n"
              "**Purpose**\n"
              "- Keep a durable record of Service Health events, Resource Health downtime and public Azure post-incident reviews (PIRs).\n"
              "- Separate **planned** from **unplanned** events, **IaaS** from **PaaS** services, and **exposure** (the event window) from **downtime** (minutes a resource was Unavailable).\n"
-             "- Report observed availability against the SLA (where an SLA has been supplied) and an evidence-based expected-downtime planning range, always with sample size, window and confidence.\n\n"
-             "Figures are evidence from history. They are not a forecast, a guarantee or a billing-grade availability measure."),
+             "- Report observed availability from Resource Health and the resource inventory.\n\n"
+             "Figures are evidence from history. They are not a forecast, a guarantee, an SLA assessment or a billing-grade availability measure."),
         text("mt-legend", "### Colours and icons\n"
              "- 🟧 **Orange** = unplanned. 🟦 **Blue** = planned.\n"
              "- ✅ **Green tick** = fine. ⚠️ **Amber warning** = take a look. ❌ **Red** = act. ℹ️ **Blue info** = for your information.\n"
              "- Bars inside tables show relative size within that column. Colour-filled cells show how good or bad the value is."),
         text("mt-method", "### Method\n" + method_md),
         text("mt-caveats", "### Caveats\n"
-             "- Azure keeps Service Health 90 days to 1 year and Resource Health 30 days; the ledger starts when collection starts (see Data health coverage).\n"
+             "- Azure keeps Service Health 90 days to 1 year and Resource Health 30 days; the ledger starts when collection starts, so history before that is limited to what Azure still held.\n"
              "- Resource Health records transitions to or from Unhealthy and states lasting more than 15 minutes; Unknown states and very short blips are not recorded.\n"
              "- Planned/unplanned classification of a Resource Health interval uses the VM annotation, else overlap with a planned event for the same subscription and service (region is not available on Resource Health rows).\n"
-             "- Observed availability depends on the resource counts of the latest inventory snapshot and is marked approximate when counts changed.\n"
-             "- Public PIRs are fetched from an undocumented endpoint and cover broad-impact incidents only.\n"
-             "- Planning ranges are evidence from history, not a forecast or an SLA."),
+             "- Observed availability depends on the resource counts of the latest inventory snapshot, so it is an approximation when resources were created or deleted in the period.\n"
+             "- Public PIRs are fetched from an undocumented endpoint and cover broad-impact incidents only."),
     ], "method"))
 
     return {

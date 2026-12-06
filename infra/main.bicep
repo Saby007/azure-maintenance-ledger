@@ -64,9 +64,9 @@ module dcr 'modules/dcr.bicep' = {
   dependsOn: [tables]
 }
 
+// Public PIRs run monthly and the history backfills run once, so they are not part of a 36-hour check.
 var enabledSources = concat(
-  ['servicehealth_events', 'inventory', 'forecast'],
-  enablePirs ? ['public_pirs'] : [],
+  ['servicehealth_events', 'inventory'],
   enableVmAnnotations ? ['vm_annotations'] : []
 )
 

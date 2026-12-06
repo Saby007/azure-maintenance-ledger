@@ -1,5 +1,5 @@
 // AzMaintenance_Availability
-// purpose: observed availability per service over the trailing window, vs SLA where one is set (method items 4-5).
+// purpose: observed availability per service over the trailing window (method item 4); SLA columns are kept for the quarterly report data only.
 //          availability = 1 - merged Unavailable minutes / (resources x window minutes); resources from the latest inventory snapshot.
 //          User-initiated downtime is excluded unless includeUserInitiated. Degraded is not counted as downtime.
 // inputs: windowDays:int=365, includeUserInitiated:bool=false, includeSynthetic:bool=false
