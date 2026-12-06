@@ -24,6 +24,7 @@ def test_detects_real_differences():
 def test_committed_template_is_valid_json_and_has_no_function_app():
     t = json.loads((ROOT / "infra" / "azuredeploy.json").read_text(encoding="utf-8"))
     assert {"sourceRepoUrl", "sourceRef", "imageTag"} <= set(t["parameters"]) and "packageUri" not in t["parameters"]
+    assert {"grantReaderOnAdditionalSubscriptions", "enableActivityLogExportOnAdditional"} <= set(t["parameters"])
     text = json.dumps(t)
     assert "Microsoft.Web/sites" not in text and "Microsoft.Storage/storageAccounts" not in text
     assert "Microsoft.App/jobs" in text

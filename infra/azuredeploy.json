@@ -5,7 +5,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.43.8.12551",
-      "templateHash": "3970796831404528258"
+      "templateHash": "11371856391300082104"
     }
   },
   "parameters": {
@@ -84,7 +84,21 @@
       "type": "string",
       "defaultValue": "",
       "metadata": {
-        "description": "Extra subscription ids to read (comma separated). This subscription is always included. Grant Reader and enable the export for each extra subscription with the scripts in the repo."
+        "description": "Extra subscription ids to read (comma separated). This subscription is always included. Reader is granted to the collector on each one (see grantReaderOnAdditionalSubscriptions); enable the Activity Log export on each with scripts/enable-export.ps1."
+      }
+    },
+    "grantReaderOnAdditionalSubscriptions": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "Grant the collector identity Reader on every subscription in additionalSubscriptionIds. The deploying identity needs Owner or User Access Administrator on each of them, otherwise turn this off and run scripts/grant-reader.ps1."
+      }
+    },
+    "enableActivityLogExportOnAdditional": {
+      "type": "bool",
+      "defaultValue": true,
+      "metadata": {
+        "description": "Also create the Activity Log export (ServiceHealth + ResourceHealth) on every subscription in additionalSubscriptionIds. Needs permission to create diagnostic settings there; a subscription already at the limit of 5 settings fails the deployment: turn this off and run scripts/enable-export.ps1, which checks first."
       }
     },
     "enablePirs": {
@@ -155,7 +169,8 @@
     "tags": {
       "app": "azure-maintenance-ledger"
     },
-    "subscriptionList": "[if(empty(parameters('additionalSubscriptionIds')), subscription().subscriptionId, format('{0},{1}', subscription().subscriptionId, parameters('additionalSubscriptionIds')))]"
+    "subscriptionList": "[if(empty(parameters('additionalSubscriptionIds')), subscription().subscriptionId, format('{0},{1}', subscription().subscriptionId, parameters('additionalSubscriptionIds')))]",
+    "extraSubscriptions": "[filter(map(split(parameters('additionalSubscriptionIds'), ','), lambda('s', trim(lambdaVariables('s')))), lambda('s', and(not(empty(lambdaVariables('s'))), not(equals(toLower(lambdaVariables('s')), toLower(subscription().subscriptionId))))))]"
   },
   "resources": [
     {
@@ -2513,6 +2528,138 @@
               }
             }
           ]
+        }
+      },
+      "dependsOn": [
+        "[extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', subscription().subscriptionId, parameters('resourceGroupName')), 'Microsoft.Resources/deployments', 'aml-core')]"
+      ]
+    },
+    {
+      "copy": {
+        "name": "readerExtra",
+        "count": "[length(variables('extraSubscriptions'))]"
+      },
+      "condition": "[parameters('grantReaderOnAdditionalSubscriptions')]",
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "[format('aml-reader-{0}', take(variables('extraSubscriptions')[copyIndex()], 8))]",
+      "subscriptionId": "[variables('extraSubscriptions')[copyIndex()]]",
+      "location": "[deployment().location]",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "principalId": {
+            "value": "[reference(extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', subscription().subscriptionId, parameters('resourceGroupName')), 'Microsoft.Resources/deployments', 'aml-core'), '2025-04-01').outputs.collectorPrincipalId.value]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2018-05-01/subscriptionDeploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.43.8.12551",
+              "templateHash": "10228785490774173416"
+            }
+          },
+          "parameters": {
+            "principalId": {
+              "type": "string"
+            }
+          },
+          "variables": {
+            "reader": "acdd72a7-3385-48ef-bd42-f606fba81ae7"
+          },
+          "resources": [
+            {
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "name": "[guid(subscription().id, parameters('principalId'), variables('reader'))]",
+              "properties": {
+                "principalId": "[parameters('principalId')]",
+                "principalType": "ServicePrincipal",
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('reader'))]"
+              }
+            }
+          ]
+        }
+      },
+      "dependsOn": [
+        "[extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', subscription().subscriptionId, parameters('resourceGroupName')), 'Microsoft.Resources/deployments', 'aml-core')]"
+      ]
+    },
+    {
+      "copy": {
+        "name": "exportExtra",
+        "count": "[length(variables('extraSubscriptions'))]"
+      },
+      "condition": "[and(parameters('enableActivityLogExport'), parameters('enableActivityLogExportOnAdditional'))]",
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "[format('aml-export-{0}', take(variables('extraSubscriptions')[copyIndex()], 8))]",
+      "subscriptionId": "[variables('extraSubscriptions')[copyIndex()]]",
+      "location": "[deployment().location]",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "workspaceId": {
+            "value": "[reference(extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', subscription().subscriptionId, parameters('resourceGroupName')), 'Microsoft.Resources/deployments', 'aml-core'), '2025-04-01').outputs.workspaceResourceId.value]"
+          },
+          "settingName": {
+            "value": "[parameters('activityLogExportName')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2018-05-01/subscriptionDeploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.43.8.12551",
+              "templateHash": "9694917259413107693"
+            }
+          },
+          "parameters": {
+            "workspaceId": {
+              "type": "string"
+            },
+            "settingName": {
+              "type": "string",
+              "defaultValue": "aml-export"
+            }
+          },
+          "resources": [
+            {
+              "type": "Microsoft.Insights/diagnosticSettings",
+              "apiVersion": "2021-05-01-preview",
+              "name": "[parameters('settingName')]",
+              "properties": {
+                "workspaceId": "[parameters('workspaceId')]",
+                "logs": [
+                  {
+                    "category": "ServiceHealth",
+                    "enabled": true
+                  },
+                  {
+                    "category": "ResourceHealth",
+                    "enabled": true
+                  }
+                ]
+              }
+            }
+          ],
+          "outputs": {
+            "settingId": {
+              "type": "string",
+              "value": "[subscriptionResourceId('Microsoft.Insights/diagnosticSettings', parameters('settingName'))]"
+            }
+          }
         }
       },
       "dependsOn": [

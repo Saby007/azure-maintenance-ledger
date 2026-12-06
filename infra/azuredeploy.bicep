@@ -37,8 +37,14 @@ param dailyCapGb string = '0.5'
 @description('Email for the "no successful ingest in 36 h" alert. Leave empty to create the alert without an email action.')
 param alertEmail string = ''
 
-@description('Extra subscription ids to read (comma separated). This subscription is always included. Grant Reader and enable the export for each extra subscription with the scripts in the repo.')
+@description('Extra subscription ids to read (comma separated). This subscription is always included. Reader is granted to the collector on each one (see grantReaderOnAdditionalSubscriptions); enable the Activity Log export on each with scripts/enable-export.ps1.')
 param additionalSubscriptionIds string = ''
+
+@description('Grant the collector identity Reader on every subscription in additionalSubscriptionIds. The deploying identity needs Owner or User Access Administrator on each of them, otherwise turn this off and run scripts/grant-reader.ps1.')
+param grantReaderOnAdditionalSubscriptions bool = true
+
+@description('Also create the Activity Log export (ServiceHealth + ResourceHealth) on every subscription in additionalSubscriptionIds. Needs permission to create diagnostic settings there; a subscription already at the limit of 5 settings fails the deployment: turn this off and run scripts/enable-export.ps1, which checks first.')
+param enableActivityLogExportOnAdditional bool = true
 
 @description('Collect public Azure post-incident reviews (PIRs) monthly. Uses an undocumented public endpoint: confirm acceptable use with your organisation.')
 param enablePirs bool = true
@@ -69,6 +75,7 @@ param grantReaderOnSubscription bool = true
 
 var tags = { app: 'azure-maintenance-ledger' }
 var subscriptionList = empty(additionalSubscriptionIds) ? subscription().subscriptionId : '${subscription().subscriptionId},${additionalSubscriptionIds}'
+var extraSubscriptions = filter(map(split(additionalSubscriptionIds, ','), s => trim(s)), s => !empty(s) && toLower(s) != toLower(subscription().subscriptionId))
 
 resource rg 'Microsoft.Resources/resourceGroups@2024-03-01' = {
   name: resourceGroupName
@@ -104,6 +111,23 @@ module reader 'modules/reader-sub.bicep' = if (grantReaderOnSubscription) {
     principalId: core.outputs.collectorPrincipalId
   }
 }
+
+module readerExtra 'modules/reader-sub.bicep' = [for id in extraSubscriptions: if (grantReaderOnAdditionalSubscriptions) {
+  name: 'aml-reader-${take(id, 8)}'
+  scope: subscription(id)
+  params: {
+    principalId: core.outputs.collectorPrincipalId
+  }
+}]
+
+module exportExtra 'export.bicep' = [for id in extraSubscriptions: if (enableActivityLogExport && enableActivityLogExportOnAdditional) {
+  name: 'aml-export-${take(id, 8)}'
+  scope: subscription(id)
+  params: {
+    workspaceId: core.outputs.workspaceResourceId
+    settingName: activityLogExportName
+  }
+}]
 
 module activityLogExport 'export.bicep' = if (enableActivityLogExport) {
   name: 'aml-activity-log-export'

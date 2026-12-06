@@ -1,7 +1,9 @@
 #Requires -Version 7
 <#
-.SYNOPSIS  Enables the aml-export Activity Log export (ServiceHealth + ResourceHealth) on every subscription in config/subscriptions.json.
+.SYNOPSIS  Enables the aml-export Activity Log export (ServiceHealth + ResourceHealth) on every subscription the collector reads.
 .DESCRIPTION
+  Subscriptions come from the deployed job's AML_SUBSCRIPTIONS setting (-ResourceGroup [-HostSubscriptionId] [-JobName aml-collect], recommended)
+  or from config/subscriptions.json.
   Inspects existing diagnostic settings first and NEVER changes or deletes a setting it does not own:
     - setting 'aml-export' already points at this workspace  -> skipped (idempotent)
     - setting 'aml-export' points at another workspace       -> stops with an error for that subscription
@@ -12,13 +14,24 @@
 param(
   [Parameter(Mandatory)][string]$WorkspaceResourceId,
   [switch]$WhatIf,
+  [string]$ResourceGroup,
+  [string]$HostSubscriptionId,
+  [string]$JobName = 'aml-collect',
   [string]$Config = (Join-Path $PSScriptRoot '..\config\subscriptions.json'),
   [string]$SettingName = 'aml-export'
 )
 $ErrorActionPreference = 'Stop'
 $limit = 5
 $template = Join-Path $PSScriptRoot '..\infra\export.bicep'
-$subs = (Get-Content $Config -Raw | ConvertFrom-Json).subscriptions
+if ($ResourceGroup) {
+  $sub = @(); if ($HostSubscriptionId) { $sub = @('--subscription', $HostSubscriptionId) }
+  $job = az containerapp job show -n $JobName -g $ResourceGroup @sub -o json | ConvertFrom-Json
+  if (-not $job) { throw "job $JobName not found in $ResourceGroup" }
+  $csv = ($job.properties.template.containers[0].env | Where-Object name -eq 'AML_SUBSCRIPTIONS').value
+  $subs = @($csv -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ } | ForEach-Object { [pscustomobject]@{ id = $_; name = '' } })
+} else {
+  $subs = (Get-Content $Config -Raw | ConvertFrom-Json).subscriptions
+}
 
 foreach ($s in $subs) {
   Write-Host "== $($s.id) ($($s.name))"

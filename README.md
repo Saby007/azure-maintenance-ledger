@@ -34,7 +34,8 @@ Requirements: **Owner** on the subscription (or Contributor plus User Access Adm
 - **At deployment** the registry task builds the image from `sourceRepoUrl` at `sourceRef` (default: this repository, `main`). This is the only time the code is fetched from GitHub, and the build runs on Azure's task agents, not on your network. To control exactly what runs, fork the repository and/or pin `sourceRef` to a commit or tag. The deployment waits for the build and fails if it fails.
 - **To run new code**, set a new `imageTag` (for example `v2`) and redeploy: an unchanged tag is not rebuilt.
 - Public PIR collection uses an undocumented Microsoft endpoint. Turn `enablePirs` off if that is not acceptable for your organisation.
-- More subscriptions: pass them in `additionalSubscriptionIds`, then run `scripts\grant-reader.ps1` and `scripts\enable-export.ps1` for each one (see "Add a subscription").
+- More subscriptions: pass them in `additionalSubscriptionIds`. The template grants the collector Reader on them and creates the Activity Log export there too (see "Add a subscription"); you need Owner on each.
+- **Wait 5-10 minutes after a deployment before the first manual run.** The job's role assignments (Log Analytics Reader, Monitoring Metrics Publisher) can take that long to propagate, and a run started earlier ends with exit code 1 within seconds. The hourly schedule recovers on its own.
 
 Rebuild the button's template after changing the Bicep: `az bicep build --file infra\azuredeploy.bicep --outfile infra\azuredeploy.json`, then commit `infra/azuredeploy.json`. Code changes need no packaging step: they are built from the repository into the image at deployment.
 
@@ -70,16 +71,27 @@ python tools\load_reference.py                                           # servi
 python -m collector.backfill --only forecast                             # planning ranges
 ```
 
-Your identity needs Monitoring Metrics Publisher on the DCR to ingest from your machine. For extra subscriptions the collector job needs Reader on each: `.\scripts\grant-reader.ps1 -PrincipalId <collectorPrincipalId> [-Apply]`. New code reaches the job when you deploy with a new `imageTag`.
+Your identity needs Monitoring Metrics Publisher on the DCR to ingest from your machine. For extra subscriptions see "Add a subscription". New code reaches the job when you deploy with a new `imageTag`.
 
 The Workbook is deployed by `deploy.ps1` (Azure portal -> Monitor -> Workbooks -> "Azure Maintenance Ledger"). Viewers need Reader on the workbook and Log Analytics Reader on the workspace.
 
 ### Add a subscription
 
-1. Add `{ "id": "<guid>", "name": "<label>" }` to [config/subscriptions.json](config/subscriptions.json).
-2. `.\scripts\enable-export.ps1 -WorkspaceResourceId <id>` (checks existing diagnostic settings first; skips at the 5-setting limit).
-3. `.\scripts\grant-reader.ps1 -PrincipalId <collector job identity> -Apply` (asks for confirmation).
-4. `.\scripts\backfill.ps1` to load its history.
+**Recommended: redeploy.** Add the subscription id to `additionalSubscriptionIds` and deploy the template again with the same resource group, prefix and `imageTag` (nothing is rebuilt). The template then:
+- adds it to the job's `AML_SUBSCRIPTIONS`,
+- grants the collector identity **Reader** on it (`grantReaderOnAdditionalSubscriptions`, default on), and
+- creates the **Activity Log export** `aml-export` on it (`enableActivityLogExportOnAdditional`, default on).
+
+The deploying identity needs Owner (or User Access Administrator) and permission to create diagnostic settings on each added subscription. If a subscription already has 5 diagnostic settings, or you lack those rights, turn the matching parameter off and use the scripts below. The history of the new subscription loads on the job's next runs.
+
+**With scripts** (they read the identity and the subscription list from the deployed job; both ask before changing anything and skip what is already in place):
+
+```powershell
+.\scripts\grant-reader.ps1 -ResourceGroup <rg> -HostSubscriptionId <id> [-Apply]
+.\scripts\enable-export.ps1 -WorkspaceResourceId <id> -ResourceGroup <rg> -HostSubscriptionId <id> [-WhatIf]
+```
+
+Without `-ResourceGroup` they use `-PrincipalId` and [config/subscriptions.json](config/subscriptions.json). If the job reports HTTP 403 `AuthorizationFailed` for a subscription, it is missing Reader there.
 
 ### Reports and checks
 
