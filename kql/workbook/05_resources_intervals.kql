@@ -7,7 +7,7 @@ iv
          resource = tostring(split(resource_id, "/")[-1]),
          cause = case(cause =~ "PlatformInitiated", "Azure platform",
                       cause =~ "UserInitiated", "You (user-initiated)",
-                      "Not stated by Azure"),
+                      "Unknown (Azure did not report a cause)"),
          classification_basis = case(classification_basis == "vm_annotation", "Azure's VM annotation says so",
                                      classification_basis == "overlaps_planned_event", strcat("Overlaps planned maintenance notice ", planned_tracking_id),
                                      "No planned maintenance found for this period")
